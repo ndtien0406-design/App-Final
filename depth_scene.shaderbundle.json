@@ -1,0 +1,4 @@
+{
+  "DepthSceneVertex": { "type": "vertex", "file": "shaders/depth_scene.vert" },
+  "DepthSceneFragment": { "type": "fragment", "file": "shaders/depth_scene.frag" }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native launch screen: same dark wood tone as the Dart BootSplash (kWood),
+     so there is no white flash before Flutter paints its first frame. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FF2F241C" />
+        </shape>
+    </item>
+</layer-list>

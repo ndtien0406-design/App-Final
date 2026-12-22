@@ -1,0 +1,576 @@
+{
+ "files": {
+  "ui_tap_1.ogg": {
+   "ms": 160,
+   "group": "ui"
+  },
+  "ui_tap_2.ogg": {
+   "ms": 121,
+   "group": "ui"
+  },
+  "ui_tap_3.ogg": {
+   "ms": 160,
+   "group": "ui"
+  },
+  "ui_confirm_1.ogg": {
+   "ms": 280,
+   "group": "ui"
+  },
+  "ui_confirm_2.ogg": {
+   "ms": 280,
+   "group": "ui"
+  },
+  "ui_back_1.ogg": {
+   "ms": 200,
+   "group": "ui"
+  },
+  "ui_back_2.ogg": {
+   "ms": 173,
+   "group": "ui"
+  },
+  "popup_open_1.ogg": {
+   "ms": 377,
+   "group": "ui"
+  },
+  "popup_close_1.ogg": {
+   "ms": 320,
+   "group": "ui"
+  },
+  "page_1.ogg": {
+   "ms": 397,
+   "group": "ui"
+  },
+  "page_2.ogg": {
+   "ms": 403,
+   "group": "ui"
+  },
+  "toggle_1.ogg": {
+   "ms": 181,
+   "group": "ui"
+  },
+  "toggle_2.ogg": {
+   "ms": 200,
+   "group": "ui"
+  },
+  "select_1.ogg": {
+   "ms": 111,
+   "group": "ui"
+  },
+  "tick_1.ogg": {
+   "ms": 80,
+   "group": "ui"
+  },
+  "tick_2.ogg": {
+   "ms": 80,
+   "group": "ui"
+  },
+  "reject_1.ogg": {
+   "ms": 340,
+   "group": "ui"
+  },
+  "place_road_1.ogg": {
+   "ms": 420,
+   "group": "build"
+  },
+  "place_road_2.ogg": {
+   "ms": 406,
+   "group": "build"
+  },
+  "place_road_3.ogg": {
+   "ms": 418,
+   "group": "build"
+  },
+  "place_wood_1.ogg": {
+   "ms": 293,
+   "group": "build"
+  },
+  "place_wood_2.ogg": {
+   "ms": 302,
+   "group": "build"
+  },
+  "place_wood_3.ogg": {
+   "ms": 314,
+   "group": "build"
+  },
+  "place_steel_1.ogg": {
+   "ms": 279,
+   "group": "build"
+  },
+  "place_steel_2.ogg": {
+   "ms": 229,
+   "group": "build"
+  },
+  "place_steel_3.ogg": {
+   "ms": 229,
+   "group": "build"
+  },
+  "place_cable_1.ogg": {
+   "ms": 448,
+   "group": "build"
+  },
+  "place_cable_2.ogg": {
+   "ms": 372,
+   "group": "build"
+  },
+  "place_cable_3.ogg": {
+   "ms": 500,
+   "group": "build"
+  },
+  "place_hydraulic_1.ogg": {
+   "ms": 800,
+   "group": "build"
+  },
+  "place_hydraulic_2.ogg": {
+   "ms": 800,
+   "group": "build"
+  },
+  "remove_1.ogg": {
+   "ms": 313,
+   "group": "build"
+  },
+  "remove_2.ogg": {
+   "ms": 398,
+   "group": "build"
+  },
+  "deck_joint_1.ogg": {
+   "ms": 200,
+   "group": "impact"
+  },
+  "deck_joint_2.ogg": {
+   "ms": 200,
+   "group": "impact"
+  },
+  "deck_joint_3.ogg": {
+   "ms": 200,
+   "group": "impact"
+  },
+  "break_wood_1.ogg": {
+   "ms": 294,
+   "group": "brk"
+  },
+  "break_wood_2.ogg": {
+   "ms": 473,
+   "group": "brk"
+  },
+  "break_wood_3.ogg": {
+   "ms": 490,
+   "group": "brk"
+  },
+  "break_wood_4.ogg": {
+   "ms": 478,
+   "group": "brk"
+  },
+  "break_steel_1.ogg": {
+   "ms": 636,
+   "group": "brk"
+  },
+  "break_steel_2.ogg": {
+   "ms": 243,
+   "group": "brk"
+  },
+  "break_steel_3.ogg": {
+   "ms": 775,
+   "group": "brk"
+  },
+  "break_cable_1.ogg": {
+   "ms": 296,
+   "group": "brk"
+  },
+  "break_cable_2.ogg": {
+   "ms": 340,
+   "group": "brk"
+  },
+  "debris_1.ogg": {
+   "ms": 287,
+   "group": "debris"
+  },
+  "debris_2.ogg": {
+   "ms": 192,
+   "group": "debris"
+  },
+  "debris_3.ogg": {
+   "ms": 312,
+   "group": "debris"
+  },
+  "debris_4.ogg": {
+   "ms": 348,
+   "group": "debris"
+  },
+  "splash_big_1.ogg": {
+   "ms": 891,
+   "group": "splash"
+  },
+  "splash_big_2.ogg": {
+   "ms": 1200,
+   "group": "splash"
+  },
+  "splash_big_3.ogg": {
+   "ms": 1083,
+   "group": "splash"
+  },
+  "splash_small_1.ogg": {
+   "ms": 395,
+   "group": "splash"
+  },
+  "splash_small_2.ogg": {
+   "ms": 244,
+   "group": "splash"
+  },
+  "splash_small_3.ogg": {
+   "ms": 468,
+   "group": "splash"
+  },
+  "bump_1.ogg": {
+   "ms": 350,
+   "group": "impact"
+  },
+  "bump_2.ogg": {
+   "ms": 350,
+   "group": "impact"
+  },
+  "impact_1.ogg": {
+   "ms": 517,
+   "group": "impact"
+  },
+  "impact_2.ogg": {
+   "ms": 550,
+   "group": "impact"
+  },
+  "impact_3.ogg": {
+   "ms": 550,
+   "group": "impact"
+  },
+  "creak_1.ogg": {
+   "ms": 615,
+   "group": "creak"
+  },
+  "creak_2.ogg": {
+   "ms": 767,
+   "group": "creak"
+  },
+  "creak_3.ogg": {
+   "ms": 306,
+   "group": "creak"
+  },
+  "creak_4.ogg": {
+   "ms": 836,
+   "group": "creak"
+  },
+  "creak_5.ogg": {
+   "ms": 1200,
+   "group": "creak"
+  },
+  "warn_1.ogg": {
+   "ms": 1300,
+   "group": "warn"
+  },
+  "warn_2.ogg": {
+   "ms": 1400,
+   "group": "warn"
+  },
+  "hammer_1.ogg": {
+   "ms": 415,
+   "group": "hammer"
+  },
+  "count_1.ogg": {
+   "ms": 200,
+   "group": "cue"
+  },
+  "go_1.ogg": {
+   "ms": 1500,
+   "group": "horn"
+  },
+  "horn_1.ogg": {
+   "ms": 2140,
+   "group": "horn"
+  },
+  "star_1.ogg": {
+   "ms": 273,
+   "group": "pluck"
+  },
+  "win_1.ogg": {
+   "ms": 2269,
+   "group": "stinger"
+  },
+  "win_2.ogg": {
+   "ms": 2986,
+   "group": "stinger"
+  },
+  "win_3.ogg": {
+   "ms": 3516,
+   "group": "stinger"
+  },
+  "lose.ogg": {
+   "ms": 4050,
+   "group": "stinger"
+  },
+  "hawk_1.ogg": {
+   "ms": 2140,
+   "group": "hawk"
+  },
+  "hawk_2.ogg": {
+   "ms": 2500,
+   "group": "hawk"
+  },
+  "eng_sports.wav": {
+   "ms": 2650,
+   "group": "loop"
+  },
+  "eng_suv.wav": {
+   "ms": 2300,
+   "group": "loop"
+  },
+  "eng_delivery.wav": {
+   "ms": 2650,
+   "group": "loop"
+  },
+  "eng_truck.wav": {
+   "ms": 880,
+   "group": "loop"
+  },
+  "eng_fire.wav": {
+   "ms": 2650,
+   "group": "loop"
+  },
+  "roll_dirt.wav": {
+   "ms": 2600,
+   "group": "loop"
+  },
+  "roll_deck.wav": {
+   "ms": 2600,
+   "group": "loop"
+  },
+  "piston.wav": {
+   "ms": 2600,
+   "group": "loop"
+  },
+  "select_wood_1.ogg": {
+   "ms": 136,
+   "group": "ui"
+  },
+  "select_wood_2.ogg": {
+   "ms": 136,
+   "group": "ui"
+  },
+  "select_wood_3.ogg": {
+   "ms": 136,
+   "group": "ui"
+  },
+  "select_steel_1.ogg": {
+   "ms": 220,
+   "group": "ui"
+  },
+  "select_steel_2.ogg": {
+   "ms": 198,
+   "group": "ui"
+  },
+  "select_steel_3.ogg": {
+   "ms": 149,
+   "group": "ui"
+  },
+  "select_cable_1.ogg": {
+   "ms": 168,
+   "group": "ui"
+  },
+  "select_cable_2.ogg": {
+   "ms": 157,
+   "group": "ui"
+  },
+  "snap_1.ogg": {
+   "ms": 53,
+   "group": "build"
+  },
+  "snap_2.ogg": {
+   "ms": 77,
+   "group": "build"
+  },
+  "snap_3.ogg": {
+   "ms": 35,
+   "group": "build"
+  },
+  "ui_trigger_1.ogg": {
+   "ms": 321,
+   "group": "ui"
+  },
+  "ui_trigger_2.ogg": {
+   "ms": 332,
+   "group": "ui"
+  },
+  "ui_trigger_3.ogg": {
+   "ms": 321,
+   "group": "ui"
+  },
+  "ui_wood_1.ogg": {
+   "ms": 200,
+   "group": "ui"
+  },
+  "ui_wood_2.ogg": {
+   "ms": 200,
+   "group": "ui"
+  },
+  "lever_1.ogg": {
+   "ms": 561,
+   "group": "build"
+  },
+  "lever_2.ogg": {
+   "ms": 499,
+   "group": "build"
+  },
+  "lever_3.ogg": {
+   "ms": 623,
+   "group": "build"
+  },
+  "whistle_1.ogg": {
+   "ms": 2321,
+   "group": "horn"
+  },
+  "whistle_2.ogg": {
+   "ms": 2698,
+   "group": "horn"
+  },
+  "whistle_3.ogg": {
+   "ms": 648,
+   "group": "horn"
+  },
+  "coin_1.ogg": {
+   "ms": 284,
+   "group": "coin"
+  },
+  "coin_2.ogg": {
+   "ms": 249,
+   "group": "coin"
+  },
+  "coin_3.ogg": {
+   "ms": 315,
+   "group": "coin"
+  },
+  "coins_1.ogg": {
+   "ms": 1333,
+   "group": "coin"
+  },
+  "coins_2.ogg": {
+   "ms": 1085,
+   "group": "coin"
+  },
+  "stamp_ok_1.ogg": {
+   "ms": 523,
+   "group": "stinger"
+  },
+  "stamp_ok_2.ogg": {
+   "ms": 409,
+   "group": "stinger"
+  },
+  "stamp_fail_1.ogg": {
+   "ms": 612,
+   "group": "stinger"
+  },
+  "stamp_fail_2.ogg": {
+   "ms": 637,
+   "group": "stinger"
+  },
+  "plank_1.ogg": {
+   "ms": 273,
+   "group": "impact"
+  },
+  "plank_2.ogg": {
+   "ms": 257,
+   "group": "impact"
+  },
+  "plank_3.ogg": {
+   "ms": 276,
+   "group": "impact"
+  },
+  "plank_4.ogg": {
+   "ms": 248,
+   "group": "impact"
+  },
+  "crack_1.ogg": {
+   "ms": 139,
+   "group": "creak"
+  },
+  "crack_2.ogg": {
+   "ms": 431,
+   "group": "creak"
+  },
+  "crack_3.ogg": {
+   "ms": 429,
+   "group": "creak"
+  },
+  "groan_1.ogg": {
+   "ms": 2400,
+   "group": "creak"
+  },
+  "groan_2.ogg": {
+   "ms": 2667,
+   "group": "creak"
+  },
+  "groan_3.ogg": {
+   "ms": 2182,
+   "group": "creak"
+  },
+  "rope_creak_1.ogg": {
+   "ms": 2520,
+   "group": "creak"
+  },
+  "rope_creak_2.ogg": {
+   "ms": 1130,
+   "group": "creak"
+  },
+  "rope_creak_3.ogg": {
+   "ms": 1467,
+   "group": "creak"
+  },
+  "wood_groan_1.ogg": {
+   "ms": 2045,
+   "group": "creak"
+  },
+  "wood_groan_2.ogg": {
+   "ms": 2045,
+   "group": "creak"
+  },
+  "wood_groan_3.ogg": {
+   "ms": 2045,
+   "group": "creak"
+  },
+  "vulture_1.ogg": {
+   "ms": 2151,
+   "group": "hawk"
+  },
+  "vulture_2.ogg": {
+   "ms": 2151,
+   "group": "hawk"
+  },
+  "vulture_3.ogg": {
+   "ms": 2151,
+   "group": "hawk"
+  },
+  "gust_1.ogg": {
+   "ms": 6500,
+   "group": "amb"
+  },
+  "gust_2.ogg": {
+   "ms": 6500,
+   "group": "amb"
+  },
+  "gust_3.ogg": {
+   "ms": 6500,
+   "group": "amb"
+  },
+  "thunder_1.ogg": {
+   "ms": 5000,
+   "group": "amb"
+  },
+  "thunder_2.ogg": {
+   "ms": 6500,
+   "group": "amb"
+  },
+  "thunder_3.ogg": {
+   "ms": 8500,
+   "group": "amb"
+  },
+  "thunder_4.ogg": {
+   "ms": 7000,
+   "group": "amb"
+  }
+ }
+}

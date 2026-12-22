@@ -1,0 +1,26 @@
+Trang: https://kenney.nl/assets/rpg-audio
+Đọc lúc: 2026-12-21 16:20
+Trích từ trang: > <a href='https://creativecommons.org/publicdomain/zero/1.0/' class='metadata' target='_blank'>CC0 License</a> <span class='metadata'>50 assets</span> </p> </div> <dl class="asset-properties"> <dt class="text-muted">Released</dt> <dd>March 17, 2014</dd> <dt class="text-muted">Tags</dt> <dd class="tags-cell"> <a href="https://kenney.nl/assets/tag:foley" clas
+
+--- License.txt trong gói tải về (nguyên văn) ---
+	
+
+	RPG Audio
+
+	by  Kenney Vleugels (Kenney.nl)
+
+			------------------------------
+
+	License (Creative Commons Zero, CC0)
+	http://creativecommons.org/publicdomain/zero/1.0/
+
+	You may use these assets in personal and commercial projects.
+	Credit (Kenney or www.kenney.nl) would be nice but is not mandatory.
+
+			------------------------------
+
+	Donate:   http://support.kenney.nl
+	Request:  http://request.kenney.nl
+
+	Follow on Twitter for updates:
+	@KenneyNL

@@ -1,0 +1,55 @@
+@@HEADER@@
+enum BuildMode {
+  guided('Có gợi ý', 'Chỉ từng bước xây và dầm yếu khi sửa.', 1.0),
+  standard('Tiêu chuẩn', 'Sức chịu tải chuẩn. Bật gợi ý khi cần.', 1.0),
+  expert('Khắt khe', 'Dầm gãy sớm hơn khi chịu tải.', 0.45);
+
+  const BuildMode(this.label, this.explanation, this.collapseScale);
+  final String label;
+  final String explanation;
+  final double collapseScale;
+
+  String get serializedName => name.toUpperCase();
+
+  static BuildMode fromSerializedName(String? raw) {
+    if (raw == null) return BuildMode.standard;
+    final upper = raw.toUpperCase();
+    for (final m in BuildMode.values) {
+      if (m.serializedName == upper) return m;
+    }
+    return BuildMode.standard;
+  }
+}
+
+/// Thống kê cộng dồn của người chơi (đọc an toàn: thiếu khóa thì là 0).
+class PlayerStats {
+  const PlayerStats({
+    this.bridgesBuilt = 0,
+    this.beamsPlaced = 0,
+    this.moneySpent = 0,
+    this.playSeconds = 0,
+    this.runs = 0,
+    this.failures = 0,
+    this.customLevelsMade = 0,
+  });
+
+  /// Số cầu đã xây xong (lượt thử mà xe qua được).
+  final int bridgesBuilt;
+
+  /// Số thanh dầm đã đặt trong lúc xây.
+  final int beamsPlaced;
+
+  /// Tổng chi phí của mọi cầu đã đem ra thử.
+  final int moneySpent;
+
+  /// Thời gian ở màn chơi, tính bằng giây.
+  final int playSeconds;
+
+  /// Tổng số lượt thử cầu và số lượt thất bại.
+  final int runs;
+  final int failures;
+
+  /// Số màn tự tạo đã lưu.
+  final int customLevelsMade;
+}
+

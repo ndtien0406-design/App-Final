@@ -1,0 +1,52 @@
+name: xuong_cau_flutter
+description: "Xưởng Cầu (Topic 25) — Game xây cầu 3D bằng Flutter và Dart."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_gpu:
+    sdk: flutter
+  flutter_gpu_shaders: ^0.5.3
+  hooks: ^2.0.0
+  shared_preferences: ^2.3.5
+  audioplayers: ^6.1.2
+  sqflite: ^2.4.8
+  path: ^1.9.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  sqflite_common_ffi: ^2.4.8
+
+flutter:
+  assets:
+    - assets/music/
+    - assets/sfx/
+    - assets/vehicles/
+    - assets/licenses/
+    - path: build/shaderbundles/depth_scene.shaderbundle
+      platforms: [android]
+
+  fonts:
+    - family: RokkittSlab
+      fonts:
+        - asset: assets/fonts/rokkitt_900.ttf
+          weight: 900
+        - asset: assets/fonts/rokkitt_900.ttf
+          weight: 400
+    - family: RokkittBody
+      fonts:
+        - asset: assets/fonts/rokkitt_650.ttf
+          weight: 500
+        - asset: assets/fonts/rokkitt_650.ttf
+          weight: 600
+        - asset: assets/fonts/rokkitt_750.ttf
+          weight: 700

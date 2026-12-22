@@ -1,0 +1,10 @@
+menu-med | screen=menu q=medium hour=auto wx=day warm=3 meas=6
+settings-med | screen=settings q=medium warm=3 meas=6
+L1-build2d | screen=build level=1 q=medium hour=morning wx=day view=flat warm=4 meas=6
+L1-build2d-rain | screen=build level=1 q=medium hour=morning wx=rain view=flat warm=4 meas=6
+L1-build3d | screen=build level=1 q=medium hour=morning wx=day view=tilt warm=4 meas=6
+L1-pan | screen=build level=1 q=medium hour=morning wx=day view=flat pan=1 warm=4 meas=6
+L1-run | screen=run level=1 q=medium hour=morning wx=day warm=3 meas=7
+L5-run | screen=run level=5 q=medium hour=auto wx=day warm=3 meas=7
+L11-run | screen=run level=11 q=medium hour=sunset wx=day warm=3 meas=7
+L12-run-storm | screen=run level=12 q=medium hour=night wx=storm warm=3 meas=7

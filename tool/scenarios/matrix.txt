@@ -1,0 +1,57 @@
+menu-med | screen=menu q=medium hour=auto wx=day warm=3 meas=6
+map-med | screen=map q=medium warm=3 meas=6
+settings-med | screen=settings q=medium warm=3 meas=6
+L1-build2d-med-auto | screen=build level=1 q=medium hour=auto wx=day view=flat
+L1-build3d-med-auto | screen=build level=1 q=medium hour=auto wx=day view=tilt
+L1-run-med-auto | screen=run level=1 q=medium hour=auto wx=day view=flat warm=3 meas=7
+L4-build2d-med-auto | screen=build level=4 q=medium hour=auto wx=day view=flat
+L4-build3d-med-auto | screen=build level=4 q=medium hour=auto wx=day view=tilt
+L4-run-med-auto | screen=run level=4 q=medium hour=auto wx=day view=flat warm=3 meas=7
+L5-build2d-med-auto | screen=build level=5 q=medium hour=auto wx=day view=flat
+L5-build3d-med-auto | screen=build level=5 q=medium hour=auto wx=day view=tilt
+L5-run-med-auto | screen=run level=5 q=medium hour=auto wx=day view=flat warm=3 meas=7
+L11-build2d-med-auto | screen=build level=11 q=medium hour=auto wx=day view=flat
+L11-build3d-med-auto | screen=build level=11 q=medium hour=auto wx=day view=tilt
+L11-run-med-auto | screen=run level=11 q=medium hour=auto wx=day view=flat warm=3 meas=7
+L12-build2d-med-auto | screen=build level=12 q=medium hour=auto wx=day view=flat
+L12-build3d-med-auto | screen=build level=12 q=medium hour=auto wx=day view=tilt
+L12-run-med-auto | screen=run level=12 q=medium hour=auto wx=day view=flat warm=3 meas=7
+L1-build2d-med-morning-day | screen=build level=1 q=medium hour=morning wx=day view=flat
+L1-build2d-med-morning-rain | screen=build level=1 q=medium hour=morning wx=rain view=flat
+L1-build2d-med-morning-storm | screen=build level=1 q=medium hour=morning wx=storm view=flat
+L1-build2d-med-sunset-day | screen=build level=1 q=medium hour=sunset wx=day view=flat
+L1-build2d-med-sunset-rain | screen=build level=1 q=medium hour=sunset wx=rain view=flat
+L1-build2d-med-sunset-storm | screen=build level=1 q=medium hour=sunset wx=storm view=flat
+L1-build2d-med-night-night | screen=build level=1 q=medium hour=night wx=night view=flat
+L1-build2d-med-night-rain | screen=build level=1 q=medium hour=night wx=rain view=flat
+L1-build2d-med-night-storm | screen=build level=1 q=medium hour=night wx=storm view=flat
+L1-run-med-night-storm | screen=run level=1 q=medium hour=night wx=storm warm=3 meas=7
+L1-run-med-sunset-rain | screen=run level=1 q=medium hour=sunset wx=rain warm=3 meas=7
+L5-build2d-med-sunset-rain | screen=build level=5 q=medium hour=sunset wx=rain view=flat
+L12-build3d-med-night-storm | screen=build level=12 q=medium hour=night wx=storm view=tilt
+L12-run-med-night-storm | screen=run level=12 q=medium hour=night wx=storm warm=3 meas=7
+L11-run-med-sunset | screen=run level=11 q=medium hour=sunset wx=day warm=3 meas=7
+L1-pan-med | screen=build level=1 q=medium hour=morning wx=day view=flat pan=1
+L5-pan-med-rain | screen=build level=5 q=medium hour=morning wx=rain view=flat pan=1
+menu-low | screen=menu q=low warm=3 meas=6
+map-low | screen=map q=low warm=3 meas=6
+L1-build2d-low | screen=build level=1 q=low hour=auto wx=day view=flat
+L1-run-low | screen=run level=1 q=low hour=auto wx=day view=flat warm=3 meas=7
+L5-build2d-low | screen=build level=5 q=low hour=auto wx=day view=flat
+L5-run-low | screen=run level=5 q=low hour=auto wx=day view=flat warm=3 meas=7
+L12-build2d-low | screen=build level=12 q=low hour=auto wx=day view=flat
+L12-run-low | screen=run level=12 q=low hour=auto wx=day view=flat warm=3 meas=7
+L1-build3d-low | screen=build level=1 q=low hour=auto wx=day view=tilt
+L5-build2d-low-rain | screen=build level=5 q=low hour=auto wx=rain view=flat
+L12-build2d-low-storm | screen=build level=12 q=low hour=night wx=storm view=flat
+menu-high | screen=menu q=high warm=3 meas=6
+map-high | screen=map q=high warm=3 meas=6
+L1-build2d-high | screen=build level=1 q=high hour=auto wx=day view=flat
+L1-run-high | screen=run level=1 q=high hour=auto wx=day view=flat warm=3 meas=7
+L5-build2d-high | screen=build level=5 q=high hour=auto wx=day view=flat
+L5-run-high | screen=run level=5 q=high hour=auto wx=day view=flat warm=3 meas=7
+L12-build2d-high | screen=build level=12 q=high hour=auto wx=day view=flat
+L12-run-high | screen=run level=12 q=high hour=auto wx=day view=flat warm=3 meas=7
+L1-build3d-high | screen=build level=1 q=high hour=auto wx=day view=tilt
+L5-build2d-high-rain | screen=build level=5 q=high hour=auto wx=rain view=flat
+L12-build2d-high-storm | screen=build level=12 q=high hour=night wx=storm view=flat
