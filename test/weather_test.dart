@@ -1,3 +1,6 @@
+@Tags(['fast'])
+library;
+
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,7 +8,7 @@ import 'package:xuong_cau_flutter/scene/scene_style.dart';
 import 'package:xuong_cau_flutter/scene/weather.dart';
 
 void main() {
-  testWidgets('each weather lasts its own time: rain and storm are short', (
+  testWidgets('each weather lasts its own time: rain and storm are short', tags: 'widget', (
     tester,
   ) async {
     // Before: every phase lasted 5 minutes.
@@ -66,7 +69,7 @@ void main() {
     expect(counts[WeatherKind.night]!, greaterThan(counts[WeatherKind.rain]!));
   });
 
-  testWidgets('a pinned interval still visits all four weathers per round', (
+  testWidgets('a pinned interval still visits all four weathers per round', tags: 'widget', (
     tester,
   ) async {
     final cycle = WeatherCycle(

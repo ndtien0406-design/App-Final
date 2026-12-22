@@ -23,6 +23,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../core/api.dart';
 import '../scene/build_camera.dart';
+import '../scene/frame_governor.dart';
 import '../scene/quality.dart';
 import '../scene/weather.dart';
 import 'perf_stage.dart';
@@ -116,7 +117,11 @@ class PerfHarness {
     final meas = double.tryParse(kv['meas'] ?? '') ?? 8;
 
     final q = SceneQuality.parse(kv['q']);
-    if (q != null) SceneQualitySettings.current.value = q;
+    if (kv['q'] == 'auto') {
+      SceneQualitySettings.resetToAuto();
+    } else if (q != null) {
+      SceneQualitySettings.current.value = q;
+    }
     final hour = kv['hour'];
     if (hour != null) {
       DayTimeSettings.current.value = DayTime.parse(hour) ?? DayTime.auto;
@@ -219,7 +224,7 @@ class PerfHarness {
       'XCPERF $label|fps=${f1(n / secs)}|cpu=${f1(cpuTotal)}|build=${f1(avg(frames.map((f) => f.build)))}'
       '|raster=${f1(avg(frames.map((f) => f.raster)))}|p90=${f1(pct(tot, .9))}|p99=${f1(pct(tot, .99))}'
       '|gap99=${f1(pct(gaps, .99))}|gt16=${tot.where((x) => x > 16.7).length}|gt33=${tot.where((x) => x > 33.4).length}'
-      '|stage=$stages|out=${game.outcome != null ? 1 : 0}|frames=$n|rss=${_rssMb().toStringAsFixed(0)}|temp=${_batteryTemp()}|thr=$threads',
+      '|stage=$stages|out=${game.outcome != null ? 1 : 0}|frames=$n|gov=${SceneQualitySettings.isAuto}/${SceneQualitySettings.adaptive.value}/${FrameGovernor.busyFps}/${SceneQualitySettings.ceiling.name}|qend=${SceneQualitySettings.current.value.name}|rss=${_rssMb().toStringAsFixed(0)}|temp=${_batteryTemp()}|thr=$threads',
     );
   }
 

@@ -1,3 +1,7 @@
+@Tags(['fast'])
+library;
+
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -73,6 +77,54 @@ class FakeBackend {
   int count(Pattern p) => plays.where((a) => a.contains(p)).length;
 }
 
+/// Deterministic timers driven by the fake clock (thunder delay).
+class FakeTimers {
+  final List<_FakeTimer> _q = [];
+  int get pending => _q.where((t) => t.isActive).length;
+
+  Timer make(FakeBackend b, Duration d, void Function() f) {
+    final t = _FakeTimer(b.now + d.inMilliseconds, f);
+    _q.add(t);
+    return t;
+  }
+
+  /// Advances the fake clock by [ms], firing due timers in order.
+  void advance(FakeBackend b, int ms) {
+    final end = b.now + ms;
+    while (true) {
+      _FakeTimer? next;
+      for (final t in _q) {
+        if (t.isActive && t.at <= end && (next == null || t.at < next.at)) {
+          next = t;
+        }
+      }
+      if (next == null) break;
+      if (next.at > b.now) b.now = next.at;
+      next.fire();
+    }
+    _q.removeWhere((t) => !t.isActive);
+    b.now = end;
+  }
+}
+
+class _FakeTimer implements Timer {
+  _FakeTimer(this.at, this.f);
+  final int at;
+  final void Function() f;
+  bool _active = true;
+  void fire() {
+    _active = false;
+    f();
+  }
+
+  @override
+  void cancel() => _active = false;
+  @override
+  bool get isActive => _active;
+  @override
+  int get tick => 0;
+}
+
 Future<void> settle() => Future<void>.delayed(Duration.zero);
 
 class _Weather {
@@ -100,10 +152,16 @@ void main() {
   late FakeBackend fake;
   late SfxService sfx;
   late MusicService music;
+  late FakeTimers timers;
 
   Future<void> boot({bool initMusic = true}) async {
     fake = FakeBackend();
-    sfx = SfxService(channelFactory: fake.make, clock: () => fake.now);
+    timers = FakeTimers();
+    sfx = SfxService(
+      channelFactory: fake.make,
+      clock: () => fake.now,
+      timerFactory: (d, f) => timers.make(fake, d, f),
+    );
     music = MusicService(sfx, channelFactory: fake.make, clock: () => fake.now);
     await sfx.init();
     if (initMusic) await music.init();
@@ -349,8 +407,15 @@ void main() {
           sfx.setStrain(0);
         }
         await settle();
-        expect(creaks(), lessThanOrEqualTo(2)); // smoothing tail only
+        expect(creaks(), lessThanOrEqualTo(4)); // smoothing tail only
         expect(sfx.strainLevel, 0);
+        fake.plays.clear();
+        for (var i = 0; i < 100; i++) {
+          fake.now += 100;
+          sfx.setStrain(0);
+        }
+        await settle();
+        expect(creaks(), 0); // fully silent afterwards
       },
     );
 
@@ -365,21 +430,135 @@ void main() {
     });
 
     test(
-      'thunder: overhead plays at once, far one is delayed and cancellable',
+      'thunder: overhead is almost at once, far one is delayed and cancellable',
       () async {
         await boot();
         music.setScene(MusicScene.play);
         await settle();
         sfx.thunder(distance: 0);
         await settle();
-        expect(fake.plays.where((a) => a.contains('thunder_1')), hasLength(1));
-        fake.now += 1000;
-        sfx.thunder(distance: 1);
+        expect(fake.count('thunder_'), 0); // 120 ms flash-to-bang minimum
+        timers.advance(fake, 200);
         await settle();
-        expect(fake.count('thunder_4'), 0);
+        expect(fake.count('thunder_1') + fake.count('thunder_2'), 1);
+
+        // Far flash a long time later: the rumble comes ~3 s after the flash.
+        timers.advance(fake, 30000);
+        fake.plays.clear();
+        sfx.thunder(distance: 1);
+        timers.advance(fake, 1500);
+        await settle();
+        expect(fake.count('thunder_'), 0);
+        timers.advance(fake, 2500);
+        await settle();
+        expect(fake.count('thunder_5') + fake.count('thunder_6'), 1);
+
+        timers.advance(fake, 30000);
+        fake.plays.clear();
+        sfx.thunder(distance: 1);
+        expect(timers.pending, 1);
         sfx.release(); // cancels the pending timer
+        timers.advance(fake, 10000);
+        await settle();
+        expect(fake.count('thunder_'), 0);
       },
     );
+
+    test('thunder: distance picks near / mid / far variants', () async {
+      await boot();
+      music.setScene(MusicScene.play);
+      final seen = <double, Set<String>>{};
+      for (final d in [0.05, 0.45, 0.9]) {
+        for (var i = 0; i < 12; i++) {
+          timers.advance(fake, 40000);
+          fake.plays.clear();
+          sfx.thunder(distance: d);
+          timers.advance(fake, 4000);
+          await settle();
+          seen
+              .putIfAbsent(d, () => {})
+              .addAll(fake.plays.where((a) => a.contains('thunder_')));
+        }
+      }
+      bool only(double d, List<int> n) => seen[d]!.every(
+        (a) => n.any((k) => a.endsWith('thunder_$k.ogg')),
+      );
+      expect(only(0.05, [1, 2]), isTrue, reason: '${seen[0.05]}');
+      expect(only(0.45, [3, 4]), isTrue, reason: '${seen[0.45]}');
+      expect(only(0.9, [5, 6]), isTrue, reason: '${seen[0.9]}');
+      expect(seen[0.05]!.length, 2); // variants alternate, never the same twice
+    });
+
+    test('thunder: spaced 8-15 s apart, never overlapping, no flicker', () async {
+      await boot();
+      music.setScene(MusicScene.play);
+      final manifest =
+          jsonDecode(File('assets/sfx/manifest.json').readAsStringSync())
+              as Map<String, dynamic>;
+      int lenOf(String asset) =>
+          (manifest['files'][asset.split('/').last]['ms'] as num).toInt();
+      final starts = <int>[];
+      final ends = <int>[];
+      var seenPlays = 0;
+      // The scene's lightning: two flashes ~0.25 s apart every 19 s plus a
+      // second independent source, i.e. up to 4 calls per cycle.
+      for (var t = 0; t < 200000; t += 50) {
+        if (t % 19000 == 0 || t % 19000 == 250 || t % 7300 == 0) {
+          sfx.thunder(distance: (t % 5) / 5 + 0.1, intensity: 0.8);
+        }
+        timers.advance(fake, 50);
+        await settle();
+        final n = fake.count('thunder_');
+        if (n > seenPlays) {
+          seenPlays = n;
+          starts.add(fake.now);
+          ends.add(
+            fake.now + lenOf(fake.plays.lastWhere((a) => a.contains('thunder_'))),
+          );
+        }
+      }
+      expect(starts.length, greaterThan(6));
+      expect(starts.length, lessThanOrEqualTo(200000 ~/ 8000 + 1));
+      for (var i = 1; i < starts.length; i++) {
+        expect(starts[i] - starts[i - 1], greaterThanOrEqualTo(8000));
+        expect(starts[i], greaterThanOrEqualTo(ends[i - 1] + 1000));
+      }
+      // Two calls in the same instant make one thunder.
+      timers.advance(fake, 40000);
+      fake.plays.clear();
+      sfx
+        ..thunder(distance: 0.5)
+        ..thunder(distance: 0.2);
+      timers.advance(fake, 4000);
+      await settle();
+      expect(fake.count('thunder_'), 1);
+    });
+
+    test('thunder ducks music and ambience, then releases', () async {
+      await boot();
+      music.setVolume(1.0);
+      music.setScene(MusicScene.play);
+      music.setAmbience(weather: 'storm', wind: 0.9);
+      for (var i = 0; i < 100; i++) {
+        music.step(40);
+        await settle();
+      }
+      expect(music.musicDuck, 1.0);
+      expect(music.ambienceDuck, 1.0);
+      sfx.thunder(distance: 0.1);
+      timers.advance(fake, 600);
+      for (var i = 0; i < 20; i++) {
+        music.step(40);
+      }
+      expect(music.musicDuck, lessThan(0.75));
+      expect(music.ambienceDuck, lessThan(0.92));
+      expect(music.ambienceDuck, greaterThanOrEqualTo(0.5));
+      for (var i = 0; i < 250; i++) {
+        music.step(40);
+      }
+      expect(music.musicDuck, closeTo(1.0, 0.01));
+      expect(music.ambienceDuck, closeTo(1.0, 0.005));
+    });
 
     test(
       'thunder stays silent when the music/ambience switch is off',
@@ -574,21 +753,26 @@ void main() {
         wind: 0.9,
       );
       music.step(10);
-      expect(music.voiceTarget('rain'), greaterThan(0.9));
-      expect(music.voiceTarget('windHigh'), greaterThan(0.7));
+      expect(music.voiceTarget('rainHeavy'), greaterThan(0.5));
+      expect(music.voiceTarget('rain'), 0);
+      expect(music.voiceTarget('windHigh'), greaterThan(0.35));
+      expect(music.voiceTarget('windLow'), 0);
       expect(music.voiceTarget('birds'), 0);
       expect(music.voiceTarget('night'), 0);
 
       music.setAmbience(weather: 'rain');
       music.step(10);
-      expect(music.voiceTarget('rain'), inExclusiveRange(0.3, 0.9));
+      expect(music.voiceTarget('rain'), inExclusiveRange(0.4, 0.9));
+      expect(music.voiceTarget('rainHeavy'), 0);
+      expect(music.voiceTarget('windHigh'), 0);
 
       music.setAmbience(weather: 'day', fire: 0);
       expect(music.voiceTarget('fire'), 0);
       music.setFire(1.0);
       music.step(10);
       expect(music.voiceTarget('fire'), greaterThan(0.7));
-      music.setAmbience(biome: 'alpine');
+      music.setFire(0);
+      music.setAmbience(biome: 'alpine', wind: 0.1);
       music.step(10);
       expect(music.voiceTarget('stream'), greaterThan(0.3));
     });
@@ -630,6 +814,279 @@ void main() {
         fake.live.where((c) => c.asset?.startsWith('music/') ?? false).length,
         lessThanOrEqualTo(MusicService.maxLiveVoices),
       );
+    });
+
+    Future<void> run(int ms) async {
+      for (var t = 0; t < ms; t += 40) {
+        music.step(40);
+        await settle();
+      }
+    }
+
+    test('layer budget per weather and context (and per tier)', () async {
+      const budget = {
+        // weather: [build, run]
+        'day': [4, 3],
+        'night': [4, 3],
+        'rain': [3, 2],
+        'storm': [3, 2],
+      };
+      await boot();
+      for (final tier in AudioPerformanceTier.values) {
+        music.setPerformanceTier(tier);
+        final cap = switch (tier) {
+          AudioPerformanceTier.low => 2,
+          AudioPerformanceTier.medium => 3,
+          AudioPerformanceTier.high => 4,
+        };
+        for (final w in budget.keys) {
+          for (final biome in ['daylight', 'sunset', 'alpine', 'river']) {
+            for (final h in [3.0, 8.0, 12.0, 18.5, 23.0]) {
+              for (final fire in [0.0, 1.0]) {
+                for (final scene in [
+                  MusicScene.menu,
+                  MusicScene.build,
+                  MusicScene.run,
+                ]) {
+                  music.setScene(scene);
+                  music.setAmbience(
+                    biome: biome,
+                    timeOfDay: h,
+                    weather: w,
+                    wind: 0.9,
+                    water: 0.95,
+                    fire: fire,
+                  );
+                  music.step(1);
+                  final n = music.activeLayers.length;
+                  final max = scene == MusicScene.menu
+                      ? 2
+                      : budget[w]![scene == MusicScene.run ? 1 : 0];
+                  expect(
+                    n,
+                    lessThanOrEqualTo(cap < max ? cap : max),
+                    reason: '$tier $w $biome $h $scene fire=$fire '
+                        '${music.activeLayers}',
+                  );
+                  expect(n, greaterThan(0));
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('rain and storm are clean: one rain bed, no birds/crickets/desert', () async {
+      await boot();
+      music.setScene(MusicScene.build);
+      music.setAmbience(timeOfDay: 22, weather: 'rain', wind: 0.23);
+      music.step(1);
+      expect(music.activeLayers, unorderedEquals(['rain', 'windLow']));
+      music.setAmbience(timeOfDay: 12, weather: 'storm', wind: 0.84);
+      music.step(1);
+      expect(music.activeLayers, unorderedEquals(['rainHeavy', 'windHigh']));
+      music.setAmbience(water: 0.95); // rapids of Màn 12
+      music.step(1);
+      expect(
+        music.activeLayers,
+        unorderedEquals(['rainHeavy', 'windHigh', 'stream']),
+      );
+      // Night with clear sky: crickets, but no rain layers.
+      music.setAmbience(timeOfDay: 23, weather: 'night', water: 0.3);
+      music.step(1);
+      expect(music.activeLayers, contains('night'));
+      expect(music.activeLayers, isNot(contains('rain')));
+      expect(music.activeLayers, isNot(contains('rainHeavy')));
+    });
+
+    test('music is nearly off in a storm and eases back in clear weather', () async {
+      await boot();
+      music.setVolume(1.0);
+      music.setScene(MusicScene.play);
+      music.setAmbience(timeOfDay: 12, weather: 'day');
+      await run(5000);
+      final day = fake.byAsset('music/build_guitar.ogg')!.volume;
+      expect(day, greaterThan(0.3));
+      music.setAmbience(weather: 'storm', wind: 0.9);
+      await run(6000);
+      final storm = fake.byAsset('music/build_guitar.ogg')!.volume;
+      expect(storm, lessThan(day * 0.2));
+      expect(music.musicScale, closeTo(0.12, 0.01));
+      sfx.countdown(0); // test run: a little more music, still low
+      await run(6000);
+      expect(music.musicScale, closeTo(0.30, 0.01));
+      music.setAmbience(weather: 'day');
+      sfx.result(true, 3); // victory theme is never ducked by the weather
+      await run(6000);
+      expect(music.musicScale, 1.0);
+    });
+
+    test('weather change cross-fades over 3+ seconds, no sudden jump', () async {
+      await boot();
+      music.setVolume(1.0);
+      music.setScene(MusicScene.build);
+      music.setAmbience(timeOfDay: 12, weather: 'day', wind: 0.2);
+      await run(8000);
+      final bed = fake.byAsset('music/amb_desert.ogg')!;
+      final bedDay = bed.volume;
+      expect(bedDay, greaterThan(0.3));
+      music.setAmbience(weather: 'rain', wind: 0.23);
+      var tIn = 0;
+      var prev = 0.0;
+      var maxStep = 0.0;
+      for (var t = 40; t <= 8000; t += 40) {
+        music.step(40);
+        await settle();
+        final r = fake.byAsset('music/amb_rain.ogg');
+        final v = r?.volume ?? 0.0;
+        if (v - prev > maxStep) maxStep = v - prev;
+        prev = v;
+        if (tIn == 0 && music.voiceGain('rain') >= music.voiceTarget('rain')) {
+          tIn = t;
+        }
+      }
+      expect(tIn, greaterThanOrEqualTo(3000));
+      expect(tIn, lessThanOrEqualTo(4500));
+      expect(maxStep, lessThan(0.02)); // per 40 ms
+      expect(music.voiceGain('bed'), 0);
+      // the old bed took as long to go away
+      music.setAmbience(weather: 'day');
+      var tOut = 0;
+      for (var t = 40; t <= 8000; t += 40) {
+        music.step(40);
+        await settle();
+        if (tOut == 0 && music.voiceGain('rain') == 0) tOut = t;
+      }
+      expect(tOut, greaterThanOrEqualTo(3000));
+    });
+
+    test('repeated identical setAmbience calls leave the mixer asleep', () async {
+      await boot();
+      music.setScene(MusicScene.build);
+      music.setAmbience(
+        biome: 'daylight',
+        timeOfDay: 12,
+        weather: 'storm',
+        wind: 0.84,
+      );
+      await run(9000);
+      expect(music.ticking, isFalse);
+      final before = fake.channels.length;
+      for (var i = 0; i < 200; i++) {
+        music.setAmbience(
+          biome: 'daylight',
+          timeOfDay: 12.01,
+          weather: 'storm',
+          wind: 0.841,
+          water: null,
+        );
+      }
+      expect(music.ticking, isFalse);
+      await run(2000);
+      expect(fake.channels.length, before);
+    });
+
+    test('no loop is ever played twice at the same time', () async {
+      await boot();
+      music.setScene(MusicScene.play);
+      final weathers = ['day', 'rain', 'storm', 'night', 'storm', 'rain'];
+      for (var i = 0; i < 90; i++) {
+        music.setAmbience(
+          timeOfDay: (i * 1.7) % 24,
+          weather: weathers[i % weathers.length],
+          wind: (i % 4) / 3,
+          water: i % 5 == 0 ? 0.95 : null,
+        );
+        if (i == 40) sfx.countdown(0);
+        await run(700);
+        final playing = fake.live
+            .where((c) => c.playing && !c.paused && c.loop)
+            .map((c) => c.asset)
+            .toList();
+        expect(playing.toSet().length, playing.length, reason: '$playing');
+        final owned = music.liveLayerAssets;
+        expect(owned.toSet().length, owned.length);
+      }
+    });
+
+    test('endless weather changes leak no players or timers', () async {
+      await boot();
+      music.setScene(MusicScene.play);
+      final weathers = ['day', 'rain', 'storm', 'night'];
+      for (var i = 0; i < 400; i++) {
+        music.setAmbience(
+          weather: weathers[(i * 7) % 4],
+          timeOfDay: (i * 0.9) % 24,
+          wind: (i % 6) / 5,
+        );
+        if (i % 50 == 20) sfx.countdown(0);
+        if (i % 50 == 40) music.clearDuck();
+        sfx.thunder(distance: (i % 10) / 10);
+        timers.advance(fake, 900);
+        await run(80);
+        expect(music.liveVoices, lessThanOrEqualTo(MusicService.maxLiveVoices));
+        expect(timers.pending, lessThanOrEqualTo(1));
+      }
+      // Players are recycled, not accumulated: music/ambience cap + one-shot
+      // pool + the three vehicle loops.
+      expect(
+        fake.live.length,
+        lessThanOrEqualTo(MusicService.maxLiveVoices + 10 + 3),
+      );
+      music.release();
+      sfx.release();
+      await settle();
+      expect(fake.live, isEmpty);
+      expect(timers.pending, 0);
+    });
+
+    test('a moving vehicle gently lowers rain/wind/music, then restores', () async {
+      await boot();
+      music.setVolume(1.0);
+      music.setScene(MusicScene.play);
+      music.setAmbience(weather: 'storm', wind: 0.9);
+      sfx.countdown(0);
+      await run(8000);
+      final rain = fake.byAsset('music/amb_rain_heavy.ogg')!;
+      final calm = rain.volume;
+      expect(calm, greaterThan(0.2));
+      for (var i = 0; i < 40; i++) {
+        fake.now += 100;
+        sfx.wheels(vehicle(2.0 + i * 0.1), 1.9 + i * 0.1, 0.016, 0, 40, 0.2, 0);
+        music.step(100);
+        await settle();
+      }
+      expect(music.vehicleTrim, 1.0);
+      expect(rain.volume, lessThan(calm * 0.75));
+      expect(rain.volume, greaterThan(calm * 0.55)); // gentle, not a mute
+      // The truck is clearly louder than before: engine above the idle level.
+      expect(fake.byAsset('sfx/eng_sports.wav')!.volume, greaterThan(0.45));
+      sfx.stopLoops();
+      await run(6000);
+      expect(music.vehicleTrim, 0.0);
+      expect(rain.volume, closeTo(calm, calm * 0.03));
+    });
+
+    test('engine, wheels and creaks stand clear of the storm bed', () async {
+      await boot();
+      music.setVolume(0.7);
+      music.setScene(MusicScene.play);
+      music.setAmbience(weather: 'storm', wind: 0.84);
+      sfx.countdown(0);
+      for (var i = 0; i < 60; i++) {
+        fake.now += 100;
+        sfx.setStrain(0.8, material: BridgeMaterial.wood);
+        sfx.wheels(vehicle(2.0 + i * 0.1), 1.9 + i * 0.1, 0.016, 0, 40, 0.9, 0);
+        music.step(100);
+        await settle();
+      }
+      final eng = fake.byAsset('sfx/eng_sports.wav')!.volume;
+      final roll = fake.byAsset('sfx/roll_deck.wav')!.volume;
+      final rain = fake.byAsset('music/amb_rain_heavy.ogg')!.volume;
+      expect(eng, greaterThan(rain));
+      expect(roll, greaterThan(rain * 1.2));
+      expect(fake.plays.where((a) => a.contains('creak') || a.contains('groan')), isNotEmpty);
     });
 
     test('pause/resume pauses every player and mutes it', () async {

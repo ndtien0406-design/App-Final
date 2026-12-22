@@ -1,3 +1,6 @@
+@Tags(['preview'])
+library;
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -9,6 +12,7 @@ import 'package:xuong_cau_flutter/scene/lighting.dart';
 import 'package:xuong_cau_flutter/scene/quality.dart';
 import 'package:xuong_cau_flutter/scene/sky_postfx.dart';
 import 'package:xuong_cau_flutter/scene/weather.dart';
+import 'support/test_env.dart';
 
 const _biomeSky = [0xFF5E93C7, 0xFF8FB7D6, 0xFFE3D2A8];
 
@@ -84,7 +88,7 @@ void main() {
   testWidgets('render preview PNGs', (tester) async {
     await tester.runAsync(() async {
       const size = ui.Size(640, 360);
-      final out = Directory('docs/previews')..createSync(recursive: true);
+      final out = previewDir();
       Future<void> save(String name, ui.Image img) async {
         final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
         File(

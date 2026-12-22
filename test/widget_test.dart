@@ -1,3 +1,6 @@
+@Tags(['widget'])
+library;
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -227,7 +230,7 @@ void main() {
     await tester.tap(_squareBtn('Đóng danh sách'));
     await _pumpFor(tester, 250);
     await tester.tap(find.text('1'));
-    // Wait through SaloonDoor LevelWipe (300ms close + 240ms hold + 340ms open)
+    // Wait through SaloonDoor LevelWipe (800ms close + 1500ms poster + 900ms open, x Motion.slowdown)
     await _pumpFor(tester, 1200);
 
     // 3. IntroCard WANTED briefing -> Start building

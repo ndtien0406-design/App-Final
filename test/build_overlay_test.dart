@@ -1,6 +1,9 @@
 // Cử chỉ thật trên màn xây cầu (Xiaomi ngang 904x406dp): kéo đặt khớp tự do,
 // chia đôi, dời, chọn khung, vuốt xoá, hai ngón thu phóng, chạm đúp.
 // Đồng thời xuất ảnh bố cục ra docs/previews/ để xem bằng mắt.
+@Tags(['widget'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -16,6 +19,7 @@ import 'package:xuong_cau_flutter/main.dart';
 import 'package:xuong_cau_flutter/ui/theme/western_theme.dart';
 import 'package:xuong_cau_flutter/ui/view_models/game_view_model.dart';
 import 'package:xuong_cau_flutter/ui/views/build_overlay.dart';
+import 'support/test_env.dart';
 
 void _mockAudioChannels() {
   const channels = [
@@ -74,7 +78,7 @@ class _Rig {
           key.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 1.5);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final dir = Directory('docs/previews')..createSync(recursive: true);
+      final dir = previewDir();
       File(
         '${dir.path}/$name.png',
       ).writeAsBytesSync(bytes!.buffer.asUint8List());
@@ -187,14 +191,16 @@ void main() {
         expect(g.beams.first.toId, Lattice.id(0.5, 1.5));
       }
 
-      // Chạm đúp ở chỗ trống.
+      // Chạm đúp ở chỗ trống. Đồng hồ hoạt cảnh camera (550 ms) đóng băng để
+      // test không phụ thuộc tốc độ vẽ phần mềm của máy chạy test.
+      cam.frozen = true;
       final spot = rig.at(2.0, 1.0);
       await tester.tapAt(spot);
       await tester.pump(const Duration(milliseconds: 90));
       await tester.tapAt(spot);
       await tester.pump(const Duration(milliseconds: 16));
       expect(cam.isAnimating, isTrue);
-      cam.tick(0.5);
+      cam.advance(0.7);
       expect(cam.isDefault, isTrue);
     },
   );
@@ -441,7 +447,8 @@ void main() {
       await _pumpFor(tester, 250);
       expect(g.revealedAnchorIds, isEmpty);
       final again = await rig.pixels(tester);
-      var drift = 0;
+      var drift = 0; // khác biệt so với ảnh nghỉ ban đầu
+      var stillShown = 0; // khác biệt so với ảnh đang hiện neo gợi ý
       for (final a in hints) {
         final c = rig.at(a.x, a.y);
         if (c.dx < 10 || c.dx > 894 || c.dy < 10 || c.dy > 396) continue;
@@ -449,11 +456,18 @@ void main() {
           for (var dx = -9; dx <= 9; dx++) {
             final i = ((c.dy.round() + dy) * rest.$1 + c.dx.round() + dx) * 4;
             drift += (rest.$2[i] - again.$2[i]).abs();
+            stillShown += (shown.$2[i] - again.$2[i]).abs();
           }
         }
       }
-      // (mây/chim có thể làm ảnh nhích chút, nhưng không thể nhiều như hình thoi)
-      expect(drift, lessThan(hints.length * 19 * 19 * 40));
+      // Mây/nước có thể làm ảnh nhích chút (giờ trong ngày đã cố định ở
+      // resetGlobals), nhưng sau khi ẩn, ảnh phải gần ảnh nghỉ hơn là gần ảnh
+      // còn hiện hình thoi. Không dùng ngưỡng tuyệt đối: nó phụ thuộc pha hoạt cảnh.
+      expect(
+        drift,
+        lessThan(stillShown),
+        reason: 'neo gợi ý chưa ẩn hẳn (drift=$drift, còn-giống-ảnh-hiện=$stillShown)',
+      );
 
       // Kéo một đầu thanh từ mép đường: chỉ có vòng bắt dính + nhãn + dải mép đất.
       g.material = BridgeMaterial.wood;

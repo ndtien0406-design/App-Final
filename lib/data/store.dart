@@ -15,8 +15,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/api.dart' show InputIssue, InputRejected, InputRules, Levels;
 import '../core/models.dart';
 import '../scene/quality.dart';
+import '../ui/theme/motion.dart' show MotionPace;
 import 'db/codec.dart';
 import 'db/legacy_migration.dart';
 import 'db/memory_backend.dart';
@@ -367,6 +369,11 @@ class Store with WidgetsBindingObserver {
   DayTime get dayTime => DayTime.parse(_d.settings['day_time']) ?? DayTime.auto;
   set dayTime(DayTime v) => putSetting('day_time', v.name);
 
+  /// Nhịp chuyển cảnh (Chậm / Vừa / Nhanh); khóa `motion_speed` trong bảng
+  /// settings. Mặc định Vừa, dữ liệu lạ cũng về Vừa.
+  MotionPace get motionSpeed => MotionPace.parse(_d.settings['motion_speed']);
+  set motionSpeed(MotionPace v) => putSetting('motion_speed', v.name);
+
   int get lastLevel {
     const forced = int.fromEnvironment('XC_LEVEL', defaultValue: -1);
     return forced >= 0
@@ -654,7 +661,24 @@ class Store with WidgetsBindingObserver {
     return List.of(out);
   }
 
-  void saveCustomLevel(Level value) {
+  /// Các lỗi nhập của màn tự tạo [value] (rỗng nếu hợp lệ). Lớp lưu trữ tự
+  /// kiểm, không tin UI: tên, mô tả, ngân sách, lưới, điểm A/B, số màn tối đa,
+  /// chặn trùng tên với màn tự tạo khác và màn có sẵn.
+  List<InputIssue> customLevelIssues(Level value) => InputRules.customLevel(
+    value,
+    others: customLevels(),
+    reserved: [for (final l in Levels.all) l.name],
+  );
+
+  /// Lưu màn tự tạo. Ném [InputRejected] nếu dữ liệu không hợp lệ; tên và mô tả
+  /// được chuẩn hóa (cắt đầu đuôi, gộp khoảng trắng) trước khi ghi.
+  void saveCustomLevel(Level raw) {
+    final issues = customLevelIssues(raw);
+    if (issues.isNotEmpty) throw InputRejected(issues);
+    final value = raw.copyWith(
+      name: InputRules.normalize(raw.name),
+      description: InputRules.normalize(raw.description),
+    );
     final now = _clock();
     final old = _d.customLevels[value.id];
     final b = WriteBatch();
@@ -671,6 +695,26 @@ class Store with WidgetsBindingObserver {
       b.designs[value.id] = design.copy()..splitJson = null;
     }
     _commit(b, urgent: true);
+  }
+
+  // ---- Tên cậu thợ (hồ sơ) ----
+
+  /// Tên hồ sơ người chơi, null khi chưa đặt.
+  String? get profileName {
+    final raw = _d.settings[InputRules.profileNameKey];
+    return raw == null || InputRules.profileName(raw) != null ? null : raw;
+  }
+
+  /// Đặt tên cậu thợ; ném [InputRejected] nếu không hợp lệ. Trả về tên đã
+  /// chuẩn hóa đã lưu.
+  String setProfileName(String raw) {
+    final error = InputRules.profileName(raw);
+    if (error != null) {
+      throw InputRejected([InputIssue('profile', error)]);
+    }
+    final name = InputRules.normalize(raw);
+    putSetting(InputRules.profileNameKey, name, urgent: true);
+    return name;
   }
 
   // ---- Hướng dẫn chơi (bảng tutorial) ----

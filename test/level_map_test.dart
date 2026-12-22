@@ -1,5 +1,8 @@
 // Màn chọn màn: một tấm bản đồ kho báu chứa cả 10 màn. Dựng ra PNG 2712x1220
 // (docs/previews/) cho ba kịch bản: mới chơi, đã qua 3 màn, đã qua hết.
+@Tags(['widget'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -15,6 +18,7 @@ import 'package:xuong_cau_flutter/scene/river_map.dart';
 import 'package:xuong_cau_flutter/ui/theme/western_theme.dart';
 import 'package:xuong_cau_flutter/ui/view_models/game_view_model.dart';
 import 'package:xuong_cau_flutter/ui/views/menu_screens.dart';
+import 'support/test_env.dart';
 
 /// Số màn trong bộ màn chính (6 màn Hẻm Đá Đỏ + các màn Đèo Tuyết).
 final int _n = Levels.all.length;
@@ -73,7 +77,7 @@ Future<GameViewModel> _pumpMap(
     ),
   );
   await tester.pump(const Duration(milliseconds: 700));
-  while (tester.takeException() != null) {}
+  expect(tester.takeException(), isNull);
   return game;
 }
 
@@ -85,7 +89,7 @@ Future<void> _snap(WidgetTester tester, GlobalKey key, String name) async {
     expect(image.width, 2712);
     expect(image.height, 1220);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    final dir = Directory('docs/previews')..createSync(recursive: true);
+    final dir = previewDir();
     File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
     image.dispose();
   });
@@ -170,15 +174,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('1'));
     await tester.pump(const Duration(milliseconds: 100));
-    while (tester.takeException() != null) {}
+    expect(tester.takeException(), isNull);
     expect(game.levelEntry?.level.id, 1);
     game.endLevelEntry(game.levelEntry!);
     await tester.pump(const Duration(milliseconds: 300));
-    while (tester.takeException() != null) {}
+    expect(tester.takeException(), isNull);
 
     await _snap(tester, key, 'level_map_new');
     await tester.pump(const Duration(milliseconds: 100));
-    while (tester.takeException() != null) {}
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('đã qua 3 màn: màn 4 đang chọn, mở tới màn 4', (tester) async {
@@ -229,7 +233,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Màn của bạn'), findsNothing);
-    while (tester.takeException() != null) {}
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

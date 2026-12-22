@@ -6,6 +6,9 @@
 // Đọc build/ui_perf/<UI_BEFORE>/*.png và build/ui_perf/<UI_AFTER>/*.png; in độ
 // lệch điểm ảnh trung bình, tỉ lệ điểm ảnh lệch > 8/255 và ghi ảnh chênh lệch
 // (khuếch đại x4) vào build/ui_perf/diff_<UI_AFTER>/. Bỏ qua nếu thiếu thư mục.
+@Tags(['slow'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';

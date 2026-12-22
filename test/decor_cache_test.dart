@@ -1,13 +1,15 @@
 // Bộ nhớ đệm ảnh trang trí (lib/ui/theme/decor_cache.dart): ảnh cache phải
 // trùng với vẽ vector ở độ phân giải thiết bị, và chế độ chất lượng Thấp phải
 // vẽ nền phẳng (ít lệnh hơn) mà vẫn ra hình.
+@Tags(['fast'])
+library;
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xuong_cau_flutter/ui/theme/decor_cache.dart';
-import 'package:xuong_cau_flutter/ui/theme/western_painters.dart';
 import 'package:xuong_cau_flutter/ui/theme/western_theme.dart';
 
 Future<Uint8List> _render(CustomPainter p, Size size, double dpr) async {

@@ -1,6 +1,9 @@
 // Kiểm toán BỐ TRÍ dữ liệu màn: làn tàu, trụ/đá, bờ, điểm neo, mốc sao.
 // Các bất biến này bắt lỗi kiểu "tảng đá giữa sông trùng làn thuyền buồm"
 // ngay ở dữ liệu (`lib/core/levels.dart`), không cần dựng cảnh.
+@Tags(['fast'])
+library;
+
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';

@@ -8,8 +8,11 @@ import '../../data/audio_service.dart';
 import '../../data/store.dart';
 import '../../scene/quality.dart';
 import '../../scene/river_map.dart';
+import '../theme/motion.dart';
 import '../theme/western_theme.dart';
 import '../view_models/game_view_model.dart';
+import 'input_fields.dart';
+import 'paper_roll.dart';
 import 'progress_screens.dart';
 
 class WorldInfo {
@@ -58,13 +61,18 @@ String _trimZero(double v) {
   return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
 }
 
+/// Thành phần [index] (trong [count]) hiện lần lượt: [progress] là tỉ lệ 0..1
+/// của cả cụm (xem `Motion.itemProgress`: mỗi phần tử trễ `Motion.stagger`).
 Widget _enterTransition({
   required double progress,
   required int index,
+  int count = _kMenuItems,
   double distance = 18.0,
   required Widget child,
 }) {
-  final t = (progress * 1.7 - index * 0.22).clamp(0.0, 1.0);
+  final t = Curves.easeOutCubic.transform(
+    Motion.itemProgress(progress, index, count),
+  );
   return Opacity(
     opacity: t,
     child: Transform.translate(
@@ -73,6 +81,12 @@ Widget _enterTransition({
     ),
   );
 }
+
+/// Số thành phần hiện lần lượt ở menu chính (biển, Chơi tiếp, 5 nút hàng dưới).
+const int _kMenuItems = 7;
+
+/// Bản đồ: thanh trên cùng rồi tới tấm bản đồ kho báu.
+const int _kMapItems = 3;
 
 class QuestLine extends StatelessWidget {
   const QuestLine({super.key, required this.title, required this.done});
@@ -111,12 +125,31 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _appear = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 640),
-  )..forward();
+    duration: Motion.staggerSpan(_kMenuItems),
+  );
   ProgressSection? _section;
 
   @override
+  void initState() {
+    super.initState();
+    // Lần mở app đầu: màn khởi động còn che kín thì đợi nó mờ đi mới cho biển
+    // và các nút hiện lần lượt, để người chơi nhìn thấy.
+    if (WesternSplash.covering.value) {
+      WesternSplash.covering.addListener(_startAppear);
+    } else {
+      _appear.forward();
+    }
+  }
+
+  void _startAppear() {
+    if (WesternSplash.covering.value) return;
+    WesternSplash.covering.removeListener(_startAppear);
+    if (mounted) _appear.forward();
+  }
+
+  @override
   void dispose() {
+    WesternSplash.covering.removeListener(_startAppear);
     _appear.dispose();
     super.dispose();
   }
@@ -134,8 +167,10 @@ class _MainMenuScreenState extends State<MainMenuScreen>
     return AnimatedBuilder(
       animation: _appear,
       builder: (context, _) {
-        final p = Curves.fastOutSlowIn.transform(_appear.value);
-        final signT = (p * 1.5).clamp(0.0, 1.0);
+        final p = _appear.value;
+        final signT = Curves.easeOutCubic.transform(
+          Motion.itemProgress(p, 0, _kMenuItems),
+        );
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -179,9 +214,15 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                             Opacity(
                               opacity: signT,
                               child: Transform.translate(
-                                offset: Offset(0, (1.0 - signT) * -16.0),
+                                offset: Offset(0, (1.0 - signT) * -40.0),
                                 child: Transform.rotate(
-                                  angle: (1.0 - signT) * -3.0 * math.pi / 180.0,
+                                  // Biển treo đung đưa tắt dần khi hạ xuống.
+                                  angle:
+                                      (1.0 - signT) *
+                                      -6.0 *
+                                      math.cos(signT * 3.0 * math.pi) *
+                                      math.pi /
+                                      180.0,
                                   alignment: Alignment.topCenter,
                                   child: RepaintBoundary(child: WantedPoster(
                                     title: 'TRUY NÃ',
@@ -277,34 +318,42 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                               ),
                             ),
                             const SizedBox(height: 14),
-                            _enterTransition(
-                              progress: p,
-                              index: 2,
-                              child: Row(
+                            Row(
                                 children: [
                                   Expanded(
-                                    child: SecondaryButton(
-                                      text: 'Chọn màn',
-                                      onClick: () => game.goTo(AppScreen.map),
-                                      icon: WesternIconId.map,
-                                      dark: true,
+                                    child: _enterTransition(
+                                      progress: p,
+                                      index: 2,
+                                      child: SecondaryButton(
+                                        text: 'Chọn màn',
+                                        onClick: () => game.goTo(AppScreen.map),
+                                        icon: WesternIconId.map,
+                                        dark: true,
+                                      ),
                                     ),
                                   ),
                                   if (hasDraft) ...[
                                     const SizedBox(width: Space.s),
-                                    SquareButton(
-                                      icon: WesternIconId.edit,
-                                      label: 'Tiếp tục bản nháp',
-                                      onClick: () => game.play(
-                                        game.level,
-                                        showIntro: false,
-                                        resumeDraft: true,
+                                    _enterTransition(
+                                      progress: p,
+                                      index: 3,
+                                      child: SquareButton(
+                                        icon: WesternIconId.edit,
+                                        label: 'Tiếp tục bản nháp',
+                                        onClick: () => game.play(
+                                          game.level,
+                                          showIntro: false,
+                                          resumeDraft: true,
+                                        ),
+                                        skin: SkinKind.leather,
                                       ),
-                                      skin: SkinKind.leather,
                                     ),
                                   ],
                                   const SizedBox(width: Space.s),
-                                  ListenableBuilder(
+                                  _enterTransition(
+                                    progress: p,
+                                    index: 4,
+                                    child: ListenableBuilder(
                                     listenable: achievements,
                                     builder: (context, _) => Stack(
                                       clipBehavior: Clip.none,
@@ -328,27 +377,35 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                                           ),
                                       ],
                                     ),
-                                  ),
-                                  const SizedBox(width: Space.s),
-                                  SquareButton(
-                                    icon: WesternIconId.barChart,
-                                    label: 'Hồ sơ',
-                                    onClick: () => setState(
-                                      () => _section = ProgressSection.profile,
                                     ),
-                                    skin: SkinKind.leather,
                                   ),
                                   const SizedBox(width: Space.s),
-                                  SquareButton(
-                                    icon: WesternIconId.settings,
-                                    label: 'Cài đặt',
-                                    onClick: () =>
-                                        game.panel = AppPanel.settings,
-                                    skin: SkinKind.leather,
+                                  _enterTransition(
+                                    progress: p,
+                                    index: 5,
+                                    child: SquareButton(
+                                      icon: WesternIconId.barChart,
+                                      label: 'Hồ sơ',
+                                      onClick: () => setState(
+                                        () => _section = ProgressSection.profile,
+                                      ),
+                                      skin: SkinKind.leather,
+                                    ),
+                                  ),
+                                  const SizedBox(width: Space.s),
+                                  _enterTransition(
+                                    progress: p,
+                                    index: 6,
+                                    child: SquareButton(
+                                      icon: WesternIconId.settings,
+                                      label: 'Cài đặt',
+                                      onClick: () =>
+                                          game.panel = AppPanel.settings,
+                                      skin: SkinKind.leather,
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -420,7 +477,7 @@ class _LevelMapScreenState extends State<LevelMapScreen>
 
   late final AnimationController _appear = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 480),
+    duration: Motion.staggerSpan(_kMapItems),
   )..forward();
 
   void _showLockedNotice(String text) {
@@ -480,13 +537,14 @@ class _LevelMapScreenState extends State<LevelMapScreen>
               child: AnimatedBuilder(
                 animation: _appear,
                 builder: (context, _) {
-                  final p = Curves.fastOutSlowIn.transform(_appear.value);
+                  final p = _appear.value;
                   return Column(
                     children: [
                       _enterTransition(
                         progress: p,
                         index: 0,
-                        distance: -12,
+                        count: _kMapItems,
+                        distance: -24,
                         child: _MapHeader(
                           game: game,
                           done: done.length,
@@ -503,6 +561,8 @@ class _LevelMapScreenState extends State<LevelMapScreen>
                         child: _enterTransition(
                           progress: p,
                           index: 1,
+                          count: _kMapItems,
+                          distance: 28,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(14),
                             child: DecoratedBox(
@@ -1536,91 +1596,93 @@ class IntroCard extends StatelessWidget {
       ],
     );
     return WesternScrim(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 660),
-        child: WorkshopSurface(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SheetHeader(
-                title: level.title,
-                eyebrow: eyebrow,
-                icon: WesternIconId.listAlt,
-              ),
-              Flexible(
-                child: WorkshopPaper(
-                  padding: EdgeInsets.zero,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(10),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (constraints.maxWidth >= 460)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: mission),
-                                const SizedBox(width: 8),
-                                Expanded(child: goals),
-                              ],
-                            )
-                          else ...[
-                            mission,
+      child: PaperRoll(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 660),
+          child: WorkshopSurface(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SheetHeader(
+                  title: level.title,
+                  eyebrow: eyebrow,
+                  icon: WesternIconId.listAlt,
+                ),
+                Flexible(
+                  child: WorkshopPaper(
+                    padding: EdgeInsets.zero,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(10),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (constraints.maxWidth >= 460)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: mission),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: goals),
+                                ],
+                              )
+                            else ...[
+                              mission,
+                              const SizedBox(height: 8),
+                              goals,
+                            ],
                             const SizedBox(height: 8),
-                            goals,
+                            _BriefingSection(
+                              child: constraints.maxWidth >= 460
+                                  ? Row(
+                                      children: [
+                                        Expanded(flex: 2, child: modeTitle),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          flex: 3,
+                                          child: BuildModeButtons(game: game),
+                                        ),
+                                      ],
+                                    )
+                                  : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        modeTitle,
+                                        const SizedBox(height: 4),
+                                        BuildModeButtons(game: game),
+                                      ],
+                                    ),
+                            ),
                           ],
-                          const SizedBox(height: 8),
-                          _BriefingSection(
-                            child: constraints.maxWidth >= 460
-                                ? Row(
-                                    children: [
-                                      Expanded(flex: 2, child: modeTitle),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        flex: 3,
-                                        child: BuildModeButtons(game: game),
-                                      ),
-                                    ],
-                                  )
-                                : Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      modeTitle,
-                                      const SizedBox(height: 4),
-                                      BuildModeButtons(game: game),
-                                    ],
-                                  ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  WesternChip(
-                    text: 'Bản đồ',
-                    onClick: () => game.goTo(AppScreen.map),
-                    icon: WesternIconId.map,
-                    fill: kCommand,
-                  ),
-                  const Spacer(),
-                  WesternChip(
-                    text: 'Bắt đầu xây',
-                    onClick: () => game.intro = false,
-                    icon: WesternIconId.build,
-                    fill: kActionGold,
-                    textSize: 15,
-                  ),
-                ],
-              ),
-            ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    WesternChip(
+                      text: 'Bản đồ',
+                      onClick: () => game.goTo(AppScreen.map),
+                      icon: WesternIconId.map,
+                      fill: kCommand,
+                    ),
+                    const Spacer(),
+                    WesternChip(
+                      text: 'Bắt đầu xây',
+                      onClick: () => game.intro = false,
+                      icon: WesternIconId.build,
+                      fill: kActionGold,
+                      textSize: 15,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2120,6 +2182,29 @@ class _DayTimeButtons extends StatelessWidget {
   }
 }
 
+/// Nhịp chuyển cảnh: Chậm / Vừa / Nhanh (hệ số 1.3 / 1.0 / 0.6 lên mọi thời
+/// lượng ở `Motion`). Lưu vào `Store.motionSpeed`, áp dụng ngay.
+class _MotionPaceButtons extends StatelessWidget {
+  const _MotionPaceButtons({required this.store});
+  final Store store;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: Motion.slowdown,
+      builder: (context, factor, _) => HangingSignRow(
+        labels: [for (final p in MotionPace.values) p.label],
+        selected: MotionPace.values.indexOf(MotionPace.nearest(factor)),
+        onSelect: (i) {
+          final pace = MotionPace.values[i];
+          store.motionSpeed = pace;
+          pace.apply();
+        },
+      ),
+    );
+  }
+}
+
 class _QualityButtons extends StatelessWidget {
   const _QualityButtons({required this.store});
   final Store store;
@@ -2298,7 +2383,137 @@ class _SettingsBody extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 9,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Eyebrow('Nhịp chuyển cảnh'),
+                  const SizedBox(height: 4),
+                  _MotionPaceButtons(store: game.store),
+                ],
+              ),
+            ),
+            const SizedBox(width: Space.xl),
+            const Expanded(
+              flex: 14,
+              child: Padding(
+                padding: EdgeInsets.only(top: 22),
+                child: WesternLabel(
+                  'Rèm kéo, bảng trượt chậm hay nhanh tùy cậu.',
+                  color: kMute,
+                  size: 13,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _ProfileNameField(game: game),
+        const SizedBox(height: 12),
         _LocalProfileSettings(game: game),
+      ],
+    );
+  }
+}
+
+/// Ô "Tên cậu thợ": lưu vào bảng `settings` (khóa `profile_name`). Kiểm tra
+/// ngay khi gõ (rỗng, ngắn/dài, ký tự lạ); nút Lưu tắt khi còn lỗi.
+class _ProfileNameField extends StatefulWidget {
+  const _ProfileNameField({required this.game});
+  final GameViewModel game;
+
+  @override
+  State<_ProfileNameField> createState() => _ProfileNameFieldState();
+}
+
+class _ProfileNameFieldState extends State<_ProfileNameField> {
+  late final TextEditingController _ctrl = TextEditingController(
+    text: widget.game.store.profileName ?? '',
+  );
+  bool _dirty = false;
+  String? _saved;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_onText);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.removeListener(_onText);
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _onText() {
+    if (!mounted) return;
+    setState(() {
+      _dirty = true;
+      _saved = null;
+    });
+  }
+
+  String? get _error => _dirty ? InputRules.profileName(_ctrl.text) : null;
+
+  bool get _canSave =>
+      _dirty &&
+      InputRules.profileName(_ctrl.text) == null &&
+      InputRules.normalize(_ctrl.text) != widget.game.store.profileName;
+
+  void _save() {
+    if (!_canSave) {
+      widget.game.sfx.error();
+      return;
+    }
+    try {
+      final name = widget.game.store.setProfileName(_ctrl.text);
+      widget.game.sfx.tick();
+      _ctrl.removeListener(_onText);
+      _ctrl.text = name;
+      _ctrl.addListener(_onText);
+      setState(() {
+        _dirty = false;
+        _saved = 'Đã lưu tên: $name';
+      });
+    } on InputRejected catch (e) {
+      widget.game.sfx.error();
+      setState(() => _saved = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: PaperTextField(
+            label: 'Tên cậu thợ',
+            controller: _ctrl,
+            error: _error,
+            maxChars: InputRules.profileNameMax,
+            hint:
+                _saved ??
+                'Tên hiện trong Hồ sơ (${InputRules.profileNameMin}-${InputRules.profileNameMax} ký tự).',
+            onSubmitted: _save,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Padding(
+          padding: const EdgeInsets.only(top: 22),
+          child: WesternChip(
+            text: 'Lưu tên',
+            enabled: _canSave,
+            onClick: _save,
+            onDisabledTap: _save,
+            fill: kActionGold,
+          ),
+        ),
       ],
     );
   }

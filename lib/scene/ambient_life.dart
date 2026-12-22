@@ -115,6 +115,7 @@ class AmbientLife {
   /// Overlay refresh the caller should aim for. Keeps the scene near its
   /// cheap static rate: low 10 fps, medium 15 fps, high 24 fps.
   static int overlayFps(SceneQuality q) => switch (q) {
+    SceneQuality.veryLow => 4,
     SceneQuality.low => 10,
     SceneQuality.medium => 15,
     SceneQuality.high => 24,
@@ -266,36 +267,43 @@ class AmbientLife {
   }
 
   static int _moteCount(SceneQuality q) => switch (q) {
+    SceneQuality.veryLow => 8,
     SceneQuality.low => 28,
     SceneQuality.medium => 60,
     SceneQuality.high => _maxMotes,
   };
   static int _glitterCount(SceneQuality q) => switch (q) {
+    SceneQuality.veryLow => 0,
     SceneQuality.low => 14,
     SceneQuality.medium => 32,
     SceneQuality.high => _maxGlitter,
   };
   static int _emberCount(SceneQuality q) => switch (q) {
+    SceneQuality.veryLow => 4,
     SceneQuality.low => 10,
     SceneQuality.medium => 22,
     SceneQuality.high => _maxEmbers,
   };
   static int _smokeCount(SceneQuality q) => switch (q) {
+    SceneQuality.veryLow => 2,
     SceneQuality.low => 6,
     SceneQuality.medium => 12,
     SceneQuality.high => _maxSmoke,
   };
   static int _flyCount(SceneQuality q) => switch (q) {
+    SceneQuality.veryLow => 2,
     SceneQuality.low => 6,
     SceneQuality.medium => 10,
     SceneQuality.high => _maxFlies,
   };
   static int _birdCount(SceneQuality q) => switch (q) {
+    SceneQuality.veryLow => 1,
     SceneQuality.low => 2,
     SceneQuality.medium => 3,
     SceneQuality.high => _maxBirds,
   };
   static int _batCount(SceneQuality q) => switch (q) {
+    SceneQuality.veryLow => 0,
     SceneQuality.low => 0,
     SceneQuality.medium => 5,
     SceneQuality.high => _maxBats,
@@ -410,7 +418,7 @@ class AmbientLife {
   void paintBack(ui.Canvas canvas, ui.Size size, Camera3D cam) {
     if (size.isEmpty) return;
     _paintLightningBolt(canvas, size);
-    if (_q != SceneQuality.low || _l.sunY > 0) {
+    if (!_q.isLow || _l.sunY > 0) {
       _paintShimmer(canvas, size, cam);
     }
     _paintBirds(canvas, size, cam);
@@ -487,7 +495,7 @@ class AmbientLife {
     if (!_project(cam, size, skyX, _waterY + 3.0, -40)) return;
     final y0 = _py;
     final w = size.width;
-    final lines = _q == SceneQuality.low ? 3 : _shimmerLines;
+    final lines = _q.isLow ? 3 : _shimmerLines;
     var n = 0;
     for (var l = 0; l < lines; l++) {
       final y = y0 - l * 5.0 - 3;
@@ -540,7 +548,7 @@ class AmbientLife {
       _wingOut[out++] = py + span * 0.12;
       _wingOut[out++] = px + span * sgn;
       _wingOut[out++] = py - span * flap * 0.7;
-      if (shadowA > 0.02 && _q != SceneQuality.low) {
+      if (shadowA > 0.02 && !_q.isLow) {
         final k = by - groundY;
         final sxw = bx - _l.sunX / math.max(0.15, _l.sunY) * k;
         final szw = bz - _l.sunZ / math.max(0.15, _l.sunY) * k;
@@ -753,7 +761,7 @@ class AmbientLife {
       );
     }
     // Soft sun patch on the river: a few stacked horizontal ovals.
-    if (_q != SceneQuality.low && vis > 0.1 && _l.sunY < 0.7) {
+    if (!_q.isLow && vis > 0.1 && _l.sunY < 0.7) {
       final cx = sunScreenX.clamp(size.width * 0.15, size.width * 0.85);
       if (_project(cam, size, _wLeft + (_wRight - _wLeft) * 0.5, _waterY, -6)) {
         final cy = _py;
@@ -780,7 +788,7 @@ class AmbientLife {
   }
 
   void _paintMist(ui.Canvas canvas, ui.Size size, Camera3D cam) {
-    if (_q == SceneQuality.low) return;
+    if (_q.isLow) return;
     final amount = math.max(_l.fog, _l.rain * 0.6);
     if (amount < 0.08) return;
     if (!_project(cam, size, skyX, _waterY + 0.3, -8)) return;
@@ -961,7 +969,7 @@ class AmbientLife {
     _paint.shader = null;
     // Flame tongues: three layers red -> orange -> yellow, wobbling smoothly.
     const cols = [0xFFE8481F, 0xFFFF9A2E, 0xFFFFE27A];
-    final tongues = _q == SceneQuality.low ? 3 : 5;
+    final tongues = _q.isLow ? 3 : 5;
     for (var layer = 0; layer < 3; layer++) {
       final k = 1.0 - layer * 0.3;
       for (var i = 0; i < tongues; i++) {

@@ -2,8 +2,10 @@
 // truy nã, điện tín, sa mạc hoàng hôn, la bàn/X đỏ cho bản đồ kho báu.
 // Chỉ thêm API mới; không đổi API có sẵn của theme.
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'decor_cache.dart';
+import 'motion.dart';
 import 'western_icon.dart';
 import 'western_painters.dart';
 
@@ -735,65 +737,228 @@ class _TelegramPainter extends CustomPainter {
 
 // ---- Rèm nhung saloon ----
 
-/// Rèm nhung đỏ có nếp, tua vàng ở mép dưới. [extent] 0..1 là phần chiều cao
-/// rèm phủ từ trên xuống.
+/// Rèm nhung đỏ saloon: thân nhung có nếp gấp lay động, thanh đồng + tua vàng ở
+/// mép dưới, bóng đổ xuống phần còn lại của màn, diềm vàng hình vỏ sò trên đỉnh.
+/// [extent] 0..1 là phần chiều cao rèm phủ từ trên xuống; [sway] (giây) là pha
+/// lay động của nếp và tua (0 = đứng yên).
+///
+/// Mỗi khung chỉ vài lệnh (3 shader, một Path tua) nên vẽ trực tiếp, không cần
+/// cache ảnh (rèm cao bằng cả màn, vượt `DecorCache.maxPixels`).
 class CurtainPainter extends CustomPainter {
-  const CurtainPainter({required this.extent});
+  const CurtainPainter({required this.extent, this.sway = 0.0});
   final double extent;
+  final double sway;
+
+  static const double _hemH = 14.0;
+  static const double _fringeH = 12.0;
+  static const double _valanceH = 24.0;
 
   @override
   void paint(Canvas canvas, Size size) {
     final e = extent.clamp(0.0, 1.0);
     if (e <= 0.001) return;
     final w = size.width;
-    final bottom = size.height * e;
-    final rect = Rect.fromLTWH(0, 0, w, bottom);
+    final h = size.height;
+    final bottom = h * e;
+    final body = Rect.fromLTWH(0, 0, w, bottom);
+
+    // Thân nhung: gradient dọc neo theo mép dưới nên rèm TRƯỢT chứ không giãn.
+    canvas.save();
+    canvas.clipRect(body);
+    final full = Rect.fromLTWH(0, bottom - h, w, h);
     canvas.drawRect(
-      rect,
+      full,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [kVelvetDark, kVelvet],
-        ).createShader(rect),
+          colors: [kVelvetDark, kVelvet, Color(0xFF6A231F)],
+          stops: [0.0, 0.62, 1.0],
+        ).createShader(full),
     );
-    // Nếp rèn: dải sáng/tối xen kẽ.
-    const fold = 54.0;
-    final n = (w / fold).ceil();
-    for (var i = 0; i < n; i++) {
-      final x = i * fold;
+    // Nếp gấp: hai lớp dải lặp (chu kỳ khác nhau) trôi ngược chiều nhau.
+    final folds = math.max(6.0, (w / 64.0).roundToDouble());
+    final period = w / folds;
+    _foldLayer(
+      canvas,
+      body,
+      period,
+      math.sin(sway * 2 * math.pi / 2.6) * period * 0.12,
+      dark: 0x58,
+      light: 0x30,
+    );
+    _foldLayer(
+      canvas,
+      body,
+      period * 1.618,
+      -math.sin(sway * 2 * math.pi / 3.4 + 1.3) * period * 0.18 + period * 0.4,
+      dark: 0x30,
+      light: 0x1C,
+    );
+    // Bóng đổ từ diềm xuống thân rèm.
+    final shade = Rect.fromLTWH(0, 0, w, math.min(bottom, 90.0));
+    canvas.drawRect(
+      shade,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x66000000), Color(0x00000000)],
+        ).createShader(shade),
+    );
+    canvas.restore();
+
+    // Thanh đồng ở mép dưới.
+    final hem = Rect.fromLTWH(0, bottom - _hemH, w, _hemH);
+    canvas.drawRect(
+      hem,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [kBrassHi, kGold, kBrassLo],
+          stops: [0.0, 0.35, 1.0],
+        ).createShader(hem),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, bottom - _hemH, w, 1.5),
+      Paint()..color = const Color(0xCCFFF0C0),
+    );
+
+    // Bóng rèm đổ xuống màn bên dưới.
+    final shadowTop = bottom + _fringeH;
+    if (shadowTop < h) {
+      final shadow = Rect.fromLTWH(0, shadowTop - 4, w, 34);
       canvas.drawRect(
-        Rect.fromLTWH(x, 0, fold * 0.5, bottom),
+        shadow,
         Paint()
-          ..shader = LinearGradient(
-            colors: const [Color(0x33000000), Color(0x00000000)],
-          ).createShader(Rect.fromLTWH(x, 0, fold * 0.5, 1)),
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(x + fold * 0.5, 0, fold * 0.5, bottom),
-        Paint()
-          ..shader = LinearGradient(
-            colors: const [Color(0x00000000), Color(0x22FFB090)],
-          ).createShader(Rect.fromLTWH(x + fold * 0.5, 0, fold * 0.5, 1)),
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x6612080A), Color(0x00000000)],
+          ).createShader(shadow),
       );
     }
+
+    // Tua vàng: một Path cho mọi sợi, đầu tua lắc nhẹ theo [sway].
+    final fringe = Path();
+    final beads = <Offset>[];
+    var i = 0;
+    for (var x = 4.0; x < w; x += 9.0, i++) {
+      final len = _fringeH * (0.7 + westernNoise(i, 4) * 0.3);
+      final dx = math.sin(sway * 2 * math.pi / 1.7 + i * 0.55) * 1.8;
+      fringe.moveTo(x, bottom);
+      fringe.lineTo(x + dx, bottom + len);
+      if (i % 3 == 0) beads.add(Offset(x + dx, bottom + len));
+    }
+    canvas.drawPath(
+      fringe,
+      Paint()
+        ..color = kBrassHi
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
+    canvas.drawPoints(
+      ui.PointMode.points,
+      beads,
+      Paint()
+        ..color = kBrassLo
+        ..strokeWidth = 4.2
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Diềm vàng hình vỏ sò trên đỉnh: trượt vào theo rèm.
+    final k = math.min(1.0, e * 8.0);
+    final dy = -(1.0 - k) * (_valanceH + 8);
+    canvas.save();
+    canvas.translate(0, dy);
+    _valance(canvas, w);
+    canvas.restore();
+  }
+
+  void _foldLayer(
+    Canvas canvas,
+    Rect body,
+    double period,
+    double offset, {
+    required int dark,
+    required int light,
+  }) {
+    final d = Color.fromARGB(dark, 0, 0, 0);
+    final l = Color.fromARGB(light, 255, 176, 144);
+    const clear = Color(0x00000000);
     canvas.drawRect(
-      Rect.fromLTWH(0, bottom - 9, w, 9),
+      body,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(offset, 0),
+          Offset(offset + period, 0),
+          [d, clear, l, clear, d],
+          const [0.0, 0.3, 0.5, 0.7, 1.0],
+          TileMode.repeated,
+        ),
+    );
+  }
+
+  void _valance(Canvas canvas, double w) {
+    const barH = 8.0;
+    final scallop = math.max(40.0, w / (w / 56.0).roundToDouble());
+    final path = Path()..moveTo(0, 0)..lineTo(w, 0)..lineTo(w, barH);
+    var x = w;
+    while (x > 0.5) {
+      final nx = math.max(0.0, x - scallop);
+      path.arcToPoint(
+        Offset(nx, barH),
+        radius: Radius.circular((x - nx) * 0.62),
+        clockwise: true,
+      );
+      x = nx;
+    }
+    path.close();
+    canvas.drawShadow(path, const Color(0xFF000000), 3, true);
+    canvas.drawPath(path, Paint()..color = kVelvetDark);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = kBrassHi
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, barH),
       Paint()..color = kBrassLo,
     );
-    for (var x = 4.0; x < w; x += 9) {
-      canvas.drawLine(
-        Offset(x, bottom),
-        Offset(x, bottom + 8 * (0.7 + westernNoise(x.toInt(), 4) * 0.3)),
-        Paint()
-          ..color = kBrassHi
-          ..strokeWidth = 2.0,
-      );
-    }
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, 2),
+      Paint()..color = kBrassHi,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant CurtainPainter old) => old.extent != extent;
+  bool shouldRepaint(covariant CurtainPainter old) =>
+      old.extent != extent || old.sway != sway;
+}
+
+/// [CurtainPainter] chạy theo hoạt ảnh: tự vẽ lại mỗi khung bằng `repaint`,
+/// không dựng lại widget. [extent] và [sway] được đọc mỗi lần vẽ.
+class AnimatedCurtainPainter extends CustomPainter {
+  AnimatedCurtainPainter({
+    required Listenable repaint,
+    required this.extent,
+    required this.sway,
+  }) : super(repaint: repaint);
+
+  final double Function() extent;
+  final double Function() sway;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      CurtainPainter(extent: extent(), sway: sway()).paint(canvas, size);
+
+  @override
+  bool shouldRepaint(covariant AnimatedCurtainPainter old) =>
+      old.extent != extent || old.sway != sway;
 }
 
 // ---- Sa mạc hoàng hôn ----
@@ -1311,20 +1476,31 @@ void drawHandwrittenLabel(
 // ---- Màn hình khởi động / tải ----
 
 /// Màn khởi động: sa mạc hoàng hôn, biển gỗ tiêu đề và dải điện tín.
-/// Tự mờ dần sau [hold]; vô hình với thao tác chạm.
+/// Hiện tối thiểu [hold] (mặc định `Motion.splashMin`), rồi mờ dần trong [fade]
+/// (`Motion.splashFade`); vô hình với thao tác chạm. Biển gỗ hạ xuống, dải điện
+/// tín và dây tiến độ hiện lần lượt trong lúc chờ.
 class WesternSplash extends StatefulWidget {
   const WesternSplash({
     super.key,
     this.title = 'XƯỞNG CẦU MIỀN TÂY',
     this.message = 'Đang gửi điện tín tới công trường',
-    this.hold = const Duration(milliseconds: 700),
-    this.fade = const Duration(milliseconds: 450),
+    this.hold,
+    this.fade,
   });
 
   final String title;
   final String message;
-  final Duration hold;
-  final Duration fade;
+
+  /// Null = `Motion.scaled(Motion.splashMin)`.
+  final Duration? hold;
+
+  /// Null = `Motion.scaled(Motion.splashFade)`.
+  final Duration? fade;
+
+  /// True khi màn khởi động còn che kín màn hình (chưa bắt đầu mờ). Menu chính
+  /// đợi cờ này tắt mới cho các nút hiện lần lượt, để người chơi thấy được.
+  /// Bắt đầu bằng true cho tới khi màn khởi động đầu tiên mờ đi.
+  static final ValueNotifier<bool> covering = ValueNotifier<bool>(true);
 
   @override
   State<WesternSplash> createState() => _WesternSplashState();
@@ -1332,22 +1508,47 @@ class WesternSplash extends StatefulWidget {
 
 class _WesternSplashState extends State<WesternSplash>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: widget.hold + widget.fade,
-  )..forward();
+  late final Duration _hold = widget.hold ?? Motion.scaled(Motion.splashMin);
+  late final Duration _fade = widget.fade ?? Motion.scaled(Motion.splashFade);
+  late final double _holdFrac = (_hold + _fade).inMicroseconds == 0
+      ? 1.0
+      : _hold.inMicroseconds / (_hold + _fade).inMicroseconds;
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: _hold + _fade)
+        ..addListener(_onTick);
+
+  @override
+  void initState() {
+    super.initState();
+    WesternSplash.covering.value = true;
+    _c.forward();
+  }
+
+  void _onTick() {
+    if (_c.value >= _holdFrac && WesternSplash.covering.value) {
+      WesternSplash.covering.value = false;
+    }
+  }
 
   @override
   void dispose() {
     _c.dispose();
+    WesternSplash.covering.value = false;
     super.dispose();
+  }
+
+  /// Tiến độ 0..1 của một phần tử bắt đầu ở [startMs] và chạy [durMs] (mili
+  /// giây gốc, đã nhân hệ số chậm) tính từ lúc màn khởi động hiện.
+  double _itemT(int startMs, int durMs) {
+    final totalMs = (_hold + _fade).inMicroseconds / 1000.0;
+    final ms = _c.value * totalMs;
+    final k = Motion.slowdown.value;
+    return ((ms - startMs * k) / (durMs * k)).clamp(0.0, 1.0);
   }
 
   @override
   Widget build(BuildContext context) {
-    final holdFrac =
-        widget.hold.inMilliseconds /
-        (widget.hold + widget.fade).inMilliseconds;
+    final holdFrac = _holdFrac;
     // Cảnh tĩnh (trời, đất, biển gỗ, điện tín) dựng và vẽ MỘT lần, mỗi tầng
     // một lớp riêng; mỗi khung chỉ đổi độ mờ chung, mặt trời trôi chậm và dây
     // tiến độ (3 lớp nhỏ), thay vì dựng lại và vẽ lại cả màn hình khởi động.
@@ -1376,26 +1577,61 @@ class _WesternSplashState extends State<WesternSplash>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              RepaintBoundary(child: WoodSign(text: widget.title, size: 40)),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: 360,
+              // Biển gỗ hạ từ trên xuống, nảy nhẹ khi chạm vị trí.
+              AnimatedBuilder(
+                animation: _c,
                 child: RepaintBoundary(
-                  child: TelegramStrip(
-                    text: '${widget.message} · stop',
-                    fontSize: 12,
+                  child: WoodSign(text: widget.title, size: 40),
+                ),
+                builder: (context, child) {
+                  final t = _itemT(0, 800);
+                  final y = (1.0 - Curves.easeOutBack.transform(t)) * -90.0;
+                  return Opacity(
+                    opacity: Curves.easeOut.transform((t * 2).clamp(0.0, 1.0)),
+                    child: Transform.translate(
+                      offset: Offset(0, y),
+                      child: child,
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 18),
+              AnimatedBuilder(
+                animation: _c,
+                child: SizedBox(
+                  width: 360,
+                  child: RepaintBoundary(
+                    child: TelegramStrip(
+                      text: '${widget.message} · stop',
+                      fontSize: 12,
+                    ),
                   ),
                 ),
+                builder: (context, child) {
+                  final t = Curves.easeOutCubic.transform(_itemT(450, 600));
+                  return Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset((1.0 - t) * -60.0, 0),
+                      child: child,
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                width: 200,
-                height: 8,
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                    painter: _RopeProgress(_c, holdFrac),
+              AnimatedBuilder(
+                animation: _c,
+                child: SizedBox(
+                  width: 200,
+                  height: 8,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _RopeProgress(_c, holdFrac),
+                    ),
                   ),
                 ),
+                builder: (context, child) =>
+                    Opacity(opacity: _itemT(800, 400), child: child),
               ),
             ],
           ),

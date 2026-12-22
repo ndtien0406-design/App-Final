@@ -2,6 +2,9 @@
 // weather / hour unless a case overrides them). Writes PNGs to
 // tool/screenshots/scenery. Run:
 //   flutter test test/scenery_preview_test.dart --dart-define=XC_SHOTS=1 [--dart-define=XC_ONLY=L11]
+@Tags(['preview'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -13,6 +16,7 @@ import 'package:xuong_cau_flutter/scene/build_camera.dart';
 import 'package:xuong_cau_flutter/scene/quality.dart';
 import 'package:xuong_cau_flutter/scene/quarry_scene.dart';
 import 'package:xuong_cau_flutter/scene/weather.dart';
+import 'support/test_env.dart';
 
 const _shots = bool.fromEnvironment('XC_SHOTS');
 const _only = String.fromEnvironment('XC_ONLY');
@@ -75,7 +79,7 @@ void main() {
         final image = await boundary.toImage(pixelRatio: 1.0);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         File(
-          'tool/screenshots/scenery/prev-${c.$1}.png',
+          '${previewDir('screenshots/scenery').path}/prev-${c.$1}.png',
         ).writeAsBytesSync(bytes!.buffer.asUint8List());
       });
       await tester.pumpWidget(const SizedBox());

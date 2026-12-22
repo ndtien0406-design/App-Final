@@ -316,7 +316,10 @@ class StaticStress {
       }
     }
     final deck = deckSet.toList();
-    final heaviest = vehicleMass(level.testVehicle);
+    // Cả đoàn xe: tĩnh tải ước lượng theo xe nặng nhất.
+    final heaviest = level.convoy.length > 1
+        ? level.convoy.map(vehicleMass).reduce(math.max)
+        : vehicleMass(level.testVehicle);
     final load = deck.isEmpty
         ? 0.0
         : heaviest * kGravity / math.max(1.0, deck.length * 0.6);

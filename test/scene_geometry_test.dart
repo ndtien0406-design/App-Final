@@ -1,3 +1,6 @@
+@Tags(['fast'])
+library;
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 

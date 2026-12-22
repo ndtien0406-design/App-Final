@@ -1,5 +1,8 @@
 // Offline preview of the build-view scene: writes PNGs to tool/screenshots/ortho.
 // Run: flutter test test/ortho_preview_test.dart --dart-define=XC_SHOTS=1
+@Tags(['preview'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -11,6 +14,7 @@ import 'package:xuong_cau_flutter/scene/build_camera.dart';
 import 'package:xuong_cau_flutter/scene/quality.dart';
 import 'package:xuong_cau_flutter/scene/quarry_scene.dart';
 import 'package:xuong_cau_flutter/scene/weather.dart';
+import 'support/test_env.dart';
 
 const _shots = bool.fromEnvironment('XC_SHOTS');
 const _only = String.fromEnvironment('XC_ONLY');
@@ -116,7 +120,7 @@ void main() {
           final image = await boundary.toImage(pixelRatio: 1.0);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           File(
-            'tool/screenshots/ortho/prev-${c.$1}${ang.$1.isEmpty ? '' : '-${ang.$1}'}${_zoomOpt.isEmpty ? '' : '-z$_zoomOpt'}${_panOpt.isEmpty ? '' : '-p${_panOpt.replaceAll(':', '_')}'}.png',
+            '${previewDir('screenshots/ortho').path}/prev-${c.$1}${ang.$1.isEmpty ? '' : '-${ang.$1}'}${_zoomOpt.isEmpty ? '' : '-z$_zoomOpt'}${_panOpt.isEmpty ? '' : '-p${_panOpt.replaceAll(':', '_')}'}.png',
           ).writeAsBytesSync(bytes!.buffer.asUint8List());
         });
         await tester.pumpWidget(const SizedBox());
@@ -161,7 +165,7 @@ void main() {
           final image = await boundary.toImage(pixelRatio: 1.0);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           File(
-            'tool/screenshots/ortho/run-$name.png',
+            '${previewDir('screenshots/ortho').path}/run-$name.png',
           ).writeAsBytesSync(bytes!.buffer.asUint8List());
         });
       }
@@ -221,7 +225,7 @@ void main() {
           final image = await boundary.toImage(pixelRatio: 1.0);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           File(
-            'tool/screenshots/ortho/prev-menu-$secs.png',
+            '${previewDir('screenshots/ortho').path}/prev-menu-$secs.png',
           ).writeAsBytesSync(bytes!.buffer.asUint8List());
         });
       }

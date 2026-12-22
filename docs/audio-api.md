@@ -32,7 +32,8 @@ Tham số bỏ trống (`null`) giữ nguyên giá trị trước. Có thể g�
 ### Đồng bộ sấm với nháy sét
 `WeatherEffects.lightning(clock)` / `AmbientLife.flash` là hàm của thời gian. Cách nối gọn: giữ `bool _wasFlashing`; khi `flash` vượt ngưỡng 0.5 từ dưới lên
 gọi một lần `AudioService.thunder(distance: d, intensity: flash)`; `d` = `0.1` nếu chớp sáng cả màn hình, `0.5–0.9` nếu nhỏ/xa.
-`thunder` tự trễ theo `distance` (0 → ngay, 1 → ~2,2 s), chọn biến thể gần/vừa/xa, hạ nhạc 2,6 s, và **im lặng nếu công tắc nhạc/âm môi trường tắt**.
+`thunder` tự trễ theo `distance` (0 → ~0,12 s, 1 → ~3,3 s), chọn biến thể gần (1–2) / vừa (3–4) / xa (5–6), hạ nhạc ×0,5 và nền ×0,78 trong 3 s, và **im lặng nếu công tắc nhạc/âm môi trường tắt**.
+**Giãn cách:** sau mỗi lần nhận, 8–15 s (ngẫu nhiên) kế tiếp mọi lời gọi bị bỏ qua và không bao giờ hai sấm chồng nhau, nên scene cứ gọi ở mỗi cạnh lên của chớp là được (không cần tự lọc). Chi tiết: `docs/audio-mix.md`.
 Tuỳ chọn: `AudioService.music?.autoThunder = true` để âm thanh tự phát sấm ngẫu nhiên khi `storm` (không đồng bộ chớp — chỉ dùng khi không nối được).
 
 ### Ứng suất cầu
@@ -57,7 +58,7 @@ Biến thể ngẫu nhiên: mỗi cue có 1–5 file `name_N`, không bao giờ 
 `trigger() wood() coin() stamp(bool)`.
 
 Giới hạn: 10 player một lần dùng (`_poolSize`), bộ giới hạn theo nhóm (số tiếng đồng thời + khoảng cách tối thiểu), ưu tiên: âm cao (đóng dấu, nhạc hiệu, gãy thanh,
-sấm, còi) không bị âm UI cắt. Tiếng quan trọng tự **ducking** nhạc: gãy thanh −50 % 0,9 s, sấm −45 % 2,6 s, còi 0,6–0,65 1,8–2,2 s, đóng dấu −50 % 1,1 s, splash lớn −30 %.
+sấm, còi) không bị âm UI cắt. Tiếng quan trọng tự **ducking** nhạc: gãy thanh −50 % 0,9 s, sấm −50 % 3 s (nền −22 %), còi 0,6–0,65 1,8–2,2 s, đóng dấu −50 % 1,1 s, splash lớn −30 %.
 
 ## 3. `MusicService` (qua `game.music`)
 
@@ -78,13 +79,15 @@ Muốn tự điều khiển thì dùng thẳng `MusicScene.build/run/win/lose`. 
 
 ### Lớp môi trường (đều lặp liền mạch, tạo player khi cần, nhả sau 25 s im lặng)
 
+**Mọi mức theo thời tiết nằm trong MỘT bảng**: `MusicService.mixDay / mixNight / mixRain / mixStorm` (xem `docs/audio-mix.md`), kèm ngân sách lớp tối đa (ngày/đêm 4 dựng · 3 chạy; mưa/bão 3 · 2; menu 2; tier low 2 / medium 3) và hệ số nhạc (bão 0,12 dựng · 0,30 chạy). Mưa/bão không có chim, dế, nền sa mạc; suối chỉ khi gần nước. Fade lớp 3,5 s, tuyến tính.
+
 | Lớp | File | Khi nào |
 |---|---|---|
 | `bed` | `amb_desert.ogg` | nền gió + dế nhẹ (mọi biome; yếu ở alpine, giảm khi mưa) |
 | `windLow` / `windHigh` | `amb_wind_low.ogg` / `amb_wind_high.ogg` | theo `wind` (+ bão, + alpine); hú hẻm núi khi gió > 0,4 |
 | `night` | `amb_night.ogg` | dế/côn trùng đêm: `1 − ngày`, tắt dần khi mưa |
 | `birds` | `amb_birds.ogg` | chim ban ngày (giờ 5,2–19,4), tắt khi mưa/gió mạnh |
-| `rain` | `amb_rain.ogg` | mưa 0,6; bão 1,0 |
+| `rain` / `rainHeavy` | `amb_rain.ogg` / `amb_rain_heavy.ogg` | mưa nhẹ (rơi trên đá/cát + giọt) / mưa bão dày; không bao giờ cùng lúc |
 | `stream` | `amb_stream.ogg` | suối/sông (alpine, river to hơn) |
 | `fire` | `amb_fire.ogg` | lửa trại theo `fire` |
 | `tension` | `amb_tension.ogg` | chỉ pha run, theo strain |

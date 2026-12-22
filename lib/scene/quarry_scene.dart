@@ -26,6 +26,7 @@ import 'scene_style.dart';
 import 'scenery.dart';
 import 'side_view.dart';
 import 'cloud_field.dart';
+import 'frame_governor.dart';
 import 'sky_postfx.dart';
 import 'terrain_gen.dart';
 import 'weather.dart';
@@ -50,7 +51,12 @@ class BuildMarks {
     this.moving,
     this.cursor,
     this.revealAnchors = const {},
+    this.hideIdleAnchors = false,
   });
+
+  /// Ẩn neo cố định chưa nối thanh nào (chỉ dùng khi neo tự do trên địa hình
+  /// được bật). Mặc định false: neo cố định hiện thường trực.
+  final bool hideIdleAnchors;
 
   /// Neo cố định chưa nối thanh nào vẫn được vẽ (nút "Gợi ý", hướng dẫn).
   /// Mặc định rỗng: trạng thái nghỉ chỉ có cảnh, lưới mờ và cầu đã xây.
@@ -611,7 +617,21 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
       ? BuildCameraController()
       : null;
   Timer? _demoTimer;
-  BuildCameraController? get _cam => widget.buildCamera ?? _demoCam;
+  // Fallback so that the scene always has a controller (it owns the camera
+  // transitions: build <-> run, level intro, finish push).
+  final BuildCameraController _ownCam = BuildCameraController();
+  BuildCameraController? get _cam => widget.buildCamera ?? _demoCam ?? _ownCam;
+  bool _wasCamBusy = false;
+
+  /// True while the camera is still travelling back to the build frame (return
+  /// from the run camera or the level intro): the build overlay (anchors,
+  /// ghost, marks) would not line up with the moving picture.
+  bool get _camBusy {
+    final c = _cam;
+    return c != null &&
+        !widget.orbit &&
+        (c.runBlend > 0.0005 || c.introBlend > 0.0005);
+  }
   double _viewDist = _kEyeDistance;
   final _sideWater = SideWaterPainter();
 
@@ -635,6 +655,7 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
     _resetCameraForLevel();
     _syncDesign();
     _follow[4] = (widget.orbit || widget.arriving) ? 1.0 : 0.0;
+    _cam?.setRunMode(widget.orbit || widget.arriving, snap: true);
     _settlingArrival = widget.arriving;
     for (final b in widget.beams) {
       _knownBeams.add(b.id);
@@ -664,6 +685,10 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
   Timer? _slowTimer;
 
   void _emit() {
+    // Tell the frame governor whether the scene is busy (and its frame cap).
+    FrameGovernor.report(
+      (_inBackground || _idleScene()) ? 0 : _quality.runFps.toDouble(),
+    );
     final t = _watch.elapsedMicroseconds / 1e6;
     _lastEmit = t;
     if ((t - _clock).abs() > 0.001) _sceneFrame.value = t;
@@ -718,7 +743,7 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
 
   void _applyQualityFlags() {
     BridgeMeshes.detail =
-        SceneQualitySettings.current.value != SceneQuality.low;
+        !SceneQualitySettings.current.value.isLow;
   }
 
   void _dropScenePicture() {
@@ -789,9 +814,16 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
   void didUpdateWidget(covariant QuarrySceneWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.buildCamera != widget.buildCamera) {
-      (oldWidget.buildCamera ?? _demoCam)?.removeListener(_onBuildCamera);
+      (oldWidget.buildCamera ?? _demoCam ?? _ownCam).removeListener(
+        _onBuildCamera,
+      );
       _cam?.addListener(_onBuildCamera);
+      _cam?.setRunMode(widget.orbit, snap: true);
       _lastProjectedHash = 0;
+    } else if (oldWidget.orbit != widget.orbit) {
+      // The camera controller animates build <-> run (Motion.cameraToRun).
+      _cam?.setRunMode(widget.orbit);
+      _wake();
     }
     _sceneDirty = true;
     _boostUntil = _clock + 0.6;
@@ -865,7 +897,7 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
 
   void _maybeProjectAnchors(Size size) {
     if (size.width <= 1 || size.height <= 1) return;
-    if (widget.arriving || _settlingArrival) {
+    if (widget.arriving || _settlingArrival || _camBusy) {
       if (_lastProjectedHash != -1) {
         _lastProjectedHash = -1;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -897,7 +929,11 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
     // frame produce a single, up-to-date map.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _projectPending = false;
-      if (!mounted || widget.orbit || widget.arriving || _settlingArrival) {
+      if (!mounted ||
+          widget.orbit ||
+          widget.arriving ||
+          _settlingArrival ||
+          _camBusy) {
         return;
       }
       final g = SceneCache.get(widget.level).grid;
@@ -962,6 +998,8 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
     _cam?.removeListener(_onBuildCamera);
     _demoTimer?.cancel();
     _demoCam?.dispose();
+    _ownCam.dispose();
+    FrameGovernor.report(0);
     SceneQualitySettings.current.removeListener(_onQualityChanged);
     DayTimeSettings.current.removeListener(_onDayTimeChanged);
     _sky.dispose();
@@ -996,12 +1034,14 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
     _effects.consume(snapshot, g);
     _effects.update(_clock);
 
+    final rawDt = _follow[3] == 0 ? 0.0 : _clock - _follow[3];
     final dt = (_clock - _follow[3]).clamp(0.0, 0.05);
     _follow[3] = _clock;
     if (size.width <= 1 || size.height <= 1) return;
 
     final bc = _cam;
-    bc?.tick(dt);
+    // Camera transitions run in real time: not limited to the 50 ms of `dt`.
+    bc?.tick(rawDt.clamp(0.0, 0.12));
     final v = EditView(g, size, camera: bc);
     final aspect = size.width / size.height;
     // Side view framing with the player's zoom / pan applied.
@@ -1021,6 +1061,11 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
     _sideBlend = 0.0;
     _runBlend = 0.0;
 
+    // Level intro (controller driven): the camera starts high and oblique and
+    // glides over the gap down to the flat build frame.
+    final intro = bc?.introBlend ?? 0.0;
+    final introOn = intro > 0.0005 && !widget.orbit && !widget.arriving;
+    var blend = 0.0;
     if (widget.arriving) {
       _settlingArrival = true;
       _follow[0] = 0;
@@ -1031,21 +1076,27 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
         _ride[i] = 0;
       }
       _follow[4] = 1.0;
+      blend = 1.0;
     } else {
-      final step = widget.orbit
-          ? dt / 0.8
-          : (_settlingArrival ? -dt / 0.52 : -dt / 0.45);
       final prevSettling = _settlingArrival;
-      _follow[4] = (_follow[4] + step).clamp(0.0, 1.0);
-      if (_settlingArrival && (widget.orbit || _follow[4] == 0.0)) {
-        _settlingArrival = false;
+      // Build <-> run is animated by the controller (Motion.cameraToRun, ease
+      // in-out, interruptible); the value is already eased.
+      final runB = bc?.runBlend ?? 0.0;
+      _follow[4] = runB;
+      if (introOn) {
+        _settlingArrival = true;
+        blend = intro;
+      } else {
+        if (_settlingArrival) _settlingArrival = false;
+        blend = runB;
       }
       if (prevSettling && !_settlingArrival) {
         _maybeProjectAnchors(size);
       }
     }
-
-    final blend = _follow[4] * _follow[4] * (3 - 2 * _follow[4]);
+    final busyNow = _camBusy;
+    if (_wasCamBusy && !busyNow) _maybeProjectAnchors(size);
+    _wasCamBusy = busyNow;
     _runBlend = blend;
     // The flat-view section (bedrock slab, water column) only makes sense when
     // looking (almost) straight at the plane: past ~1.7 degrees of tilt it
@@ -1087,7 +1138,7 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
         _ride[i] = 0;
       }
     } else {
-      final k = 1.0 - math.exp(-dt * 4.0);
+      final k = introOn ? 1.0 : 1.0 - math.exp(-dt * 4.0);
       final broke = _settlingArrival ? 0.0 : _effects.focus(_clock);
       VehicleFrame? lead;
       if (!_settlingArrival &&
@@ -1096,7 +1147,13 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
         final v0 = snapshot.vehicles.first;
         if (v0.active) lead = v0;
       }
-      final wantX = widget.showcase
+      // Intro: the look-at point sweeps along the gap (right bank -> left bank)
+      // while the camera descends; it fades with `blend` so it ends centred.
+      final wantX = introOn
+          ? g.right * 0.55 * (1.0 - 2.0 * Curves.easeInOutSine.transform(
+              (bc?.introProgress ?? 0.0).clamp(0.0, 1.0),
+            ))
+          : widget.showcase
           ? g.left * 0.8
           : broke > 0.0
           ? _effects.breakX * 0.7
@@ -1110,9 +1167,13 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
       _follow[5] += ((lead != null ? 1.0 : 0.0) - _follow[5]) * k;
       final shake = _settlingArrival ? 0.0 : _effects.shake(_clock);
 
+      // Finish push: slow dolly-in after the vehicle arrives / the bridge falls.
+      final push = bc?.finishPush ?? 0.0;
       final zoom =
-          math.max(1.0 - 0.22 * _follow[2], 0.5) / (1.0 + 0.15 * _follow[5]);
-      final dist = _settlingArrival ? _homeDistance * 1.19 : _distance;
+          math.max(1.0 - 0.22 * _follow[2], 0.5) /
+          (1.0 + 0.15 * _follow[5]) *
+          (1.0 - 0.16 * push);
+      final dist = _settlingArrival ? _homeDistance * 1.3 : _distance;
       final d =
           dist * math.pow(math.max(1.0, 1.0 / aspect), 0.6).toDouble() * zoom;
       // Starts as a very narrow lens at the side-view eye distance, which is
@@ -1121,8 +1182,8 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
       final fov = _mix(fov0, 43.0, blend);
       final half = _mix(sideHalf, d * math.tan(21.5 * math.pi / 180.0), blend);
       final away = half / math.tan((fov / 2.0) * math.pi / 180.0);
-      final orbitYaw = _settlingArrival ? -44.0 : _yaw;
-      final orbitPitch = _settlingArrival ? 18.0 : _pitch;
+      final orbitYaw = _settlingArrival ? -40.0 : _yaw;
+      final orbitPitch = _settlingArrival ? 24.0 : _pitch;
       final yaw = _mix(
         viewYaw,
         (((orbitYaw + 540.0) % 360.0) - 180.0) * math.pi / 180.0,
@@ -1443,7 +1504,9 @@ class _QuarryPainter extends CustomPainter {
     );
     pmark('sky');
     ambient.paintBack(canvas, size, cam);
-    final sideAlpha = 1.0 - _smooth01(0.0, 0.45, blend);
+    // The flat section slabs are alpha-faded meshes: kept short so that the
+    // translucent "walls" are not on screen for long while the camera lifts.
+    final sideAlpha = 1.0 - _smooth01(0.0, 0.2, blend);
     if (sideAlpha > 0.03) {
       state._sideWater.farRiver(
         canvas,
@@ -1458,10 +1521,18 @@ class _QuarryPainter extends CustomPainter {
     }
 
     pmark('back+river');
-    DepthRasterizer.renderScale = state._quality.renderScale;
-    DepthRasterizer.msaa = state._quality.msaa;
+    // Full resolution and MSAA at rest (the scene is redrawn at a slow rate
+    // then); slightly lower only while the vehicle runs or the camera moves.
+    final atRest = state._idleScene();
+    DepthRasterizer.renderScale = atRest
+        ? state._quality.idleRenderScale
+        : state._quality.renderScale;
+    DepthRasterizer.msaa = atRest
+        ? state._quality.idleMsaa
+        : state._quality.msaa;
     r.movingShadows = state._quality.movingShadowStride > 0;
     r.movingShadowStride = math.max(1, state._quality.movingShadowStride);
+    r.nearShadowTtlMs = state._quality.nearShadowTtlMs;
     entry.shadows.softTaps = state._quality.shadowTaps;
     r.beginFrame(
       size.width,
@@ -1515,7 +1586,9 @@ class _QuarryPainter extends CustomPainter {
     // 3. Terrain meshes. The far ranges are drawn by the sky in the flat
     // view and fade in with the free camera.
     // (Orthographic tilt keeps them off too: they would look huge there.)
-    final farFade = _smooth01(0.0, 0.4, runBlend);
+    // Short fade: big alpha-blended ranges look like translucent walls while the
+    // camera is lifting, so they spend as little time as possible half-faded.
+    final farFade = _smooth01(0.22, 0.38, runBlend);
     if (farFade > 0.01) {
       int far(int c) => farFade >= 0.99
           ? c
@@ -1572,7 +1645,7 @@ class _QuarryPainter extends CustomPainter {
     final lampsOn = lamp > 0.3;
     r.submitMesh(cam, p.camp, 0, useMeshColors: true);
     r.submitMesh(cam, p.lit, 0, useMeshColors: true, unlit: lampsOn);
-    if (q != SceneQuality.low) {
+    if (!q.isLow) {
       r.shadowCaster = ShadowCaster.none;
       r.submitMesh(cam, p.town, 0, useMeshColors: true);
       r.submitMesh(cam, p.townLit, 0, useMeshColors: true, unlit: lampsOn);
@@ -1903,7 +1976,10 @@ class _QuarryPainter extends CustomPainter {
     pmark('sub-vehicle');
     // 9. Ghost preview & Construction Marks (when in Edit Mode)
     r.shadowCaster = ShadowCaster.none;
-    if (!w.orbit && !w.arriving && !state._settlingArrival) {
+    if (!w.orbit &&
+        !w.arriving &&
+        !state._settlingArrival &&
+        !state._camBusy) {
       final ghost = w.ghost;
       if (ghost != null) {
         final ax = g.x(ghost.from.x);
@@ -2011,14 +2087,16 @@ class _QuarryPainter extends CustomPainter {
     pmark('beam+glow+head');
     ambient.paintFront(canvas, size, cam);
     pmark('ambFront');
-    state._postFx.paint(
-      canvas,
-      size,
-      rig,
-      q,
-      sunScreen: state._sky.sunScreen,
-      time: weatherClock,
-    );
+    if (!q.isMinimal) {
+      state._postFx.paint(
+        canvas,
+        size,
+        rig,
+        q,
+        sunScreen: state._sky.sunScreen,
+        time: weatherClock,
+      );
+    }
     pmark('postfx');
     if (lightning > 0.02) {
       canvas.drawRect(
@@ -2351,7 +2429,8 @@ class _QuarryPainter extends CustomPainter {
           anchor.id == w.level.endAnchorId;
       final revealed = marks.revealAnchors.contains(anchor.id);
       // Neo cố định chưa dùng (hình thoi vàng cũ) không vẽ khi nghỉ.
-      if (anchor.isGround &&
+      if (marks.hideIdleAnchors &&
+          anchor.isGround &&
           !deckEnd &&
           !usedIds.contains(anchor.id) &&
           !target &&
@@ -2364,7 +2443,9 @@ class _QuarryPainter extends CustomPainter {
           (ghost?.valid == false && anchor.id == ghost?.to?.id);
       // Hình thoi chỉ còn cho khớp tách (thủy lực) và neo đang được gợi ý;
       // đầu/cuối mặt đường là đinh tán tròn nhỏ.
-      final diamond = anchor.isSplitJoint || (revealed && !deckEnd);
+      final diamond =
+          anchor.isSplitJoint ||
+          anchor.isGround && (!marks.hideIdleAnchors || (revealed && !deckEnd));
       final radius = (target || active)
           ? (empty ? 0.15 : 0.19)
           : diamond
@@ -2383,7 +2464,8 @@ class _QuarryPainter extends CustomPainter {
           ? SceneStyle.brass
           : SceneStyle.canvas;
       final sides = diamond ? 4 : 12;
-      if (!empty) {
+      // Neo cố định luôn có viền sắt để dễ thấy trên nền đá; khớp trống thì không.
+      if (!empty || (anchor.isGround && !marks.hideIdleAnchors)) {
         r.submitMesh(
           cam,
           MeshData.cachedCylinder(radius * 1.32, 0.15, sides),

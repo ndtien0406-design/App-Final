@@ -117,6 +117,11 @@ class BuildOverlay extends StatefulWidget {
   const BuildOverlay({super.key, required this.game});
   final GameViewModel game;
 
+  /// Đồng hồ cho phép chạm đúp. Mặc định là đồng hồ thật; test thay bằng đồng hồ
+  /// giả của widget test để kết quả không phụ thuộc tốc độ vẽ của máy chạy test.
+  @visibleForTesting
+  static Duration Function()? debugClock;
+
   @override
   State<BuildOverlay> createState() => _BuildOverlayState();
 }
@@ -168,6 +173,7 @@ class _BuildOverlayState extends State<BuildOverlay>
 
   // Chạm đúp để đặt lại camera
   final Stopwatch _clock = Stopwatch()..start();
+  Duration _now() => BuildOverlay.debugClock?.call() ?? _clock.elapsed;
   Duration? _lastTapTime;
   Offset _lastTapPos = const Offset(-999, -999);
 
@@ -840,7 +846,7 @@ class _BuildOverlayState extends State<BuildOverlay>
   /// Chạm hai lần liền tại gần một chỗ khi đã thu phóng/kéo: đặt lại camera.
   bool _isDoubleTap(Offset pos, Duration at) {
     // Dùng đồng hồ riêng thay cho dấu thời gian sự kiện (bằng 0 khi chạy test).
-    final now = _clock.elapsed;
+    final now = _now();
     final last = _lastTapTime;
     final hit =
         last != null &&
@@ -940,6 +946,7 @@ class _OverlayPainter extends CustomPainter {
     _paintAxis(canvas, size, proj);
     _paintTerrainEdge(canvas, proj);
     _paintBuried(canvas, size, at);
+    _paintCheck(canvas, size, at);
     if (game.analysis) _paintStress(canvas, at);
     _paintSelection(canvas, pos, at);
     _paintMarquee(canvas, size, pos, at);
@@ -1011,6 +1018,7 @@ class _OverlayPainter extends CustomPainter {
   /// Mép đất đá hợp lệ để neo: dải vàng ấm mảnh, chỉ sáng ở gần ngón tay đang
   /// kéo một đầu thanh, mờ dần khi nhả. Không vẽ chấm hay vòng nào.
   void _paintTerrainEdge(Canvas canvas, BuildProjector proj) {
+    if (!Terrain.freeAnchoring) return;
     final fade = edge.value;
     final f = live.edgeAt;
     if (fade <= 0.01 || f == null) return;
@@ -1064,6 +1072,114 @@ class _OverlayPainter extends CustomPainter {
             core..color = kBrassHi.withValues(alpha: 0.95 * t),
           );
         }
+      }
+    }
+  }
+
+  /// Kết quả nút "Kiểm tra": đường hợp lệ nối hai bờ sáng xanh (giữ tới khi sửa
+  /// cầu); chưa đạt thì phần mặt đường còn nối được màu hổ phách, các đầu mút
+  /// cụt (chỗ đứt) vòng đỏ kèm nhãn.
+  void _paintCheck(Canvas canvas, Size size, Offset? Function(String) at) {
+    final r = game.checkResult;
+    if (r == null) return;
+    final byId = {for (final b in game.beams) b.id: b};
+    void stroke(Iterable<String> ids, Color glow, Color core) {
+      for (final id in ids) {
+        final b = byId[id];
+        if (b == null) continue;
+        final a = at(b.fromId);
+        final c = at(b.toId);
+        if (a == null || c == null) continue;
+        canvas.drawLine(
+          a,
+          c,
+          Paint()
+            ..color = glow.withValues(alpha: 0.5)
+            ..strokeWidth = 12
+            ..strokeCap = StrokeCap.round
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+        );
+        canvas.drawLine(
+          a,
+          c,
+          Paint()
+            ..color = core
+            ..strokeWidth = 4.5
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+
+    const green = Color(0xFF4EDB8C);
+    const amber = Color(0xFFF2B24A);
+    const red = Color(0xFFE5483A);
+    if (r.isContinuous) {
+      // Nối liền: xanh nếu đạt, hổ phách nếu còn vướng (vượt ngân sách...).
+      stroke(
+        r.pathBeamIds,
+        r.passed ? green : amber,
+        r.passed ? const Color(0xFFD8FFE8) : const Color(0xFFFFE9B8),
+      );
+      for (final id in r.pathAnchorIds) {
+        final p = at(id);
+        if (p == null) continue;
+        canvas.drawCircle(
+          p,
+          5.5,
+          Paint()..color = r.passed ? green : amber,
+        );
+        canvas.drawCircle(p, 2.2, Paint()..color = const Color(0xFFFFFFFF));
+      }
+      return;
+    }
+    stroke(r.partialBeamIds, amber, const Color(0xFFFFE9B8));
+    var labelled = false;
+    for (final id in r.deadEndAnchorIds) {
+      final p = at(id);
+      if (p == null) continue;
+      canvas.drawCircle(
+        p,
+        13,
+        Paint()
+          ..color = red.withValues(alpha: 0.3)
+          ..style = PaintingStyle.fill,
+      );
+      canvas.drawCircle(
+        p,
+        13,
+        Paint()
+          ..color = red
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+      canvas.drawLine(
+        p + const Offset(-6, -6),
+        p + const Offset(6, 6),
+        Paint()
+          ..color = red
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        p + const Offset(6, -6),
+        p + const Offset(-6, 6),
+        Paint()
+          ..color = red
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round,
+      );
+      if (!labelled) {
+        labelled = true;
+        _label(
+          canvas,
+          'Đứt ở đây',
+          p + const Offset(0, -22),
+          size,
+          color: kCream,
+          fontSize: 12,
+          bad: true,
+          up: true,
+        );
       }
     }
   }

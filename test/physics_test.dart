@@ -1,3 +1,6 @@
+@Tags(['fast'])
+library;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xuong_cau_flutter/core/api.dart';
 

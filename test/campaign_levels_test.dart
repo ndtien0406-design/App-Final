@@ -1,6 +1,9 @@
 // Chiến dịch 12 màn: thứ tự/mở khóa tuần tự, tổng sao 36 và hai màn cuối
 // (11 Vực Tàu Hỏa, 12 Hẻm Bão Đêm): lời giải mẫu thắng, cầu rỗng/rẻ thất bại,
 // 3 sao khả thi nhưng không tầm thường.
+@Tags(['fast'])
+library;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xuong_cau_flutter/core/api.dart';
@@ -77,7 +80,7 @@ void main() {
       expect(_level(11).timeOfDay, inInclusiveRange(16.5, 18.5));
     });
 
-    testWidgets('levelsUnlockOneAfterAnother', (tester) async {
+    testWidgets('levelsUnlockOneAfterAnother', tags: 'widget', (tester) async {
       SharedPreferences.setMockInitialValues({
         for (var i = 1; i <= 10; i++)
           ((i >= 1 && i <= 6) ? 'p2_$i' : 'progress_$i'):
@@ -93,7 +96,7 @@ void main() {
       addTearDown(game.dispose);
       await tester.pump();
       // Không có plugin âm thanh trong test: bỏ qua lỗi kênh nền tảng.
-      while (tester.takeException() != null) {}
+      expect(tester.takeException(), isNull);
       expect(game.unlocked(_level(10)), isTrue);
       expect(game.unlocked(_level(11)), isTrue);
       expect(game.unlocked(_level(12)), isFalse);

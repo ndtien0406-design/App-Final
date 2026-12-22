@@ -281,7 +281,7 @@ class Lattice {
     for (final b in beams) {
       for (final ref in [b.fromId, b.toId]) {
         if (known.contains(ref) || extra.containsKey(ref)) continue;
-        final t = Terrain.parse(ref);
+        final t = Terrain.freeAnchoring ? Terrain.parse(ref) : null;
         if (t != null) {
           extra[ref] = Anchor(id: ref, x: t.x, y: t.y, isGround: true);
           continue;
@@ -299,6 +299,17 @@ class Lattice {
     return extra.isEmpty
         ? level
         : level.copyWith(anchors: [...level.anchors, ...extra.values]);
+  }
+
+  /// Các thanh mà cả hai đầu đều có thật trong màn (bỏ thanh dùng neo đất
+  /// tự do `t_*` khi tính năng đó đang tắt, hoặc khớp hỏng của thiết kế cũ).
+  static List<Beam> resolvable(Level level, List<Beam> beams) {
+    final full = resolve(level, beams);
+    final ids = {for (final a in full.anchors) a.id};
+    return [
+      for (final b in beams)
+        if (ids.contains(b.fromId) && ids.contains(b.toId)) b,
+    ];
   }
 
   static Level sync(Level level, List<Beam> beams) {

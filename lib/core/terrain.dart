@@ -27,6 +27,11 @@ class SurfacePoint {
 class Terrain {
   const Terrain._();
 
+  /// Cờ bật lại neo tự do trên địa hình (id `t_x_y`, phụ phí bắt vít, giới hạn
+  /// số neo, dải sáng mép đất). MẶC ĐỊNH TẮT: thanh chỉ đặt được trên giao
+  /// điểm lưới và neo cố định của màn. Kiểm tra không xuyên đất vẫn luôn bật.
+  static bool freeAnchoring = false;
+
   /// Sai số khi xét một điểm "nằm trên bề mặt".
   static const double surfaceTol = 0.04;
 
@@ -54,9 +59,10 @@ class Terrain {
   static GridPoint? parse(String id) => parseGridId(id, 0x74); // 't'
 
   /// Neo đất là neo cố định mang id `t_x_y`.
-  static bool isAnchor(Anchor a) => a.isGround && parse(a.id) != null;
+  static bool isAnchor(Anchor a) =>
+      freeAnchoring && a.isGround && parse(a.id) != null;
 
-  static bool isAnchorId(String id) => parse(id) != null;
+  static bool isAnchorId(String id) => freeAnchoring && parse(id) != null;
 
   static Anchor anchorAt(double x, double y) =>
       Anchor(id: id(x, y), x: x, y: y, isGround: true);
@@ -169,6 +175,7 @@ class Terrain {
     double y, {
     double radius = 0.45,
   }) {
+    if (!freeAnchoring) return null;
     final g = Lattice.geo(level);
     if (g.deck == null) return null;
     final s = (x: g.sx, y: g.sy);
@@ -215,6 +222,7 @@ class Terrain {
 
   /// Neo đối xứng của [src] qua trục x = [axisX] (null nếu không có chỗ neo).
   static Anchor? mirrored(Level level, Anchor src, double mirrorX) {
+    if (!freeAnchoring) return null;
     final sp = nearest(level, mirrorX, src.y, radius: 0.3);
     if (sp == null) return null;
     final fixed = Lattice.fixedNear(level, sp.x, sp.y);

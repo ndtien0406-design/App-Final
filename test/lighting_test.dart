@@ -1,3 +1,6 @@
+@Tags(['fast'])
+library;
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -9,6 +12,7 @@ import 'package:xuong_cau_flutter/scene/mesh_data.dart';
 import 'package:xuong_cau_flutter/scene/quality.dart';
 import 'package:xuong_cau_flutter/scene/scene_style.dart';
 import 'package:xuong_cau_flutter/scene/weather.dart';
+import 'support/test_env.dart';
 
 LightRig rigAt(double t, [WeatherKind w = WeatherKind.day]) =>
     LightRig.at(timeOfDay: t, weather: w, biomeSky: SceneStyle.sky('daylight'));
@@ -374,7 +378,7 @@ void main() {
     });
   });
 
-  test('preview contact sheet', () async {
+  test('preview contact sheet', tags: 'preview', () async {
     final times = [
       (LightRig.dawn, 'dawn'),
       (LightRig.earlyMorning, 'morning'),
@@ -489,7 +493,7 @@ void main() {
     }
     final img = await rec.endRecording().toImage(cw * cols, ch * rows);
     final png = (await img.toByteData(format: ui.ImageByteFormat.png))!;
-    final dir = Directory('docs/previews')..createSync(recursive: true);
+    final dir = previewDir();
     File(
       '${dir.path}/lighting-times.png',
     ).writeAsBytesSync(png.buffer.asUint8List());

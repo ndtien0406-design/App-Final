@@ -1,6 +1,9 @@
 // Hướng dẫn tương tác Màn 1-4, thẻ lời dẫn mở màn, thẻ gợi ý công cụ, HUD xây
 // cầu (bảng công cụ, mục tiêu phụ, điều khiển chạy thử, bảng kết quả) trên máy
 // Xiaomi ngang 904x406dp. Xuất ảnh 2712x1220 vào docs/previews/ để xem bằng mắt.
+@Tags(['widget'])
+library;
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -21,6 +24,7 @@ import 'package:xuong_cau_flutter/ui/view_models/tutorial_controller.dart';
 import 'package:xuong_cau_flutter/scene/build_camera.dart';
 import 'package:xuong_cau_flutter/ui/views/build_controls.dart';
 import 'package:xuong_cau_flutter/ui/views/view_angle_control.dart';
+import 'support/test_env.dart';
 
 void _mockAudioChannels() {
   const channels = [
@@ -58,7 +62,7 @@ class _Rig {
           key.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 3.0);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final dir = Directory('docs/previews')..createSync(recursive: true);
+      final dir = previewDir();
       File(
         '${dir.path}/$name.png',
       ).writeAsBytesSync(bytes!.buffer.asUint8List());

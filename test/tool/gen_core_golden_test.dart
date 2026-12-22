@@ -1,5 +1,8 @@
 // Ghi test/golden/core_baseline.json từ lõi hiện tại. CHỈ chạy tay trên bản
 // chưa tối ưu:  GEN_CORE_GOLDEN=1 flutter test test/tool/gen_core_golden_test.dart
+@Tags(['slow'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 

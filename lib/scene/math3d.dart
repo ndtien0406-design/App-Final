@@ -285,12 +285,20 @@ class SoftwareRenderer3D {
   Camera3D? _stampCamera;
   var _prevColor = <int, _ColorEntry>{};
   var _nextColor = <int, _ColorEntry>{};
+  // Moving instances (vehicles, falling parts): matched frame to frame by mesh
+  // and submission order instead of by matrix.
+  var _mvPrev = <int, _ColorEntry>{};
+  var _mvNext = <int, _ColorEntry>{};
+  final _mvOrd = <int, int>{};
   var _seenPrev = <int>{};
   var _seenNext = <int>{};
   final Float64List _entryKey = Float64List(18);
   final Stopwatch _clockWatch = Stopwatch()..start();
   int _nowMs = 0;
   int _shadowFrame = 0;
+
+  /// Triangles close to a moving shadow are re-shaded after this many ms (+0..31).
+  int nearShadowTtlMs = 20;
 
   /// 1 = moving shadows every frame, 2 = every other frame, ...
   int movingShadowStride = 1;
@@ -861,6 +869,7 @@ class SoftwareRenderer3D {
 
     // Static instances keep their shaded colours between frames.
     _ColorEntry? entry;
+    var movingEntry = false;
     if (!unlit && triN >= 48) {
       final k = _entryKey;
       k[0] = m00; k[1] = m01; k[2] = m02; k[3] = tx;
@@ -891,12 +900,53 @@ class SoftwareRenderer3D {
         e.due.fillRange(0, e.due.length, 0);
         e.epoch = _colorEpoch;
       }
-      if (e != null) _nextColor[key] = e;
+      if (e != null) {
+        _nextColor[key] = e;
+      } else {
+        // Not a still instance: follow it as a moving one.
+        final mid = identityHashCode(mesh);
+        final ord = (_mvOrd[mid] ?? 0) + 1;
+        _mvOrd[mid] = ord;
+        final mkey = Object.hash(mid, ord);
+        var m = _mvPrev.remove(mkey) ?? _mvNext[mkey];
+        if (m != null) {
+          final mk = m.key;
+          var ok =
+              identical(m.mesh, mesh) &&
+              m.triCount == triN &&
+              mk[12] == k[12] &&
+              mk[13] == k[13] &&
+              mk[14] == k[14] &&
+              mk[15] == k[15];
+          if (ok) {
+            for (var i = 0; i < 12 && ok; i++) {
+              final d = (mk[i] - k[i]).abs();
+              if (d > ((i & 3) == 3 ? 1.5 : 0.08)) ok = false;
+            }
+          }
+          if (!ok) m = null;
+        }
+        if (m == null) {
+          m = _ColorEntry(mesh, triN, Float64List.fromList(k), _colorEpoch);
+        } else {
+          for (var i = 0; i < 12; i++) {
+            m.key[i] = k[i];
+          }
+          if (m.epoch != _colorEpoch) {
+            m.due.fillRange(0, m.due.length, 0);
+            m.epoch = _colorEpoch;
+          }
+        }
+        _mvNext[mkey] = m;
+        e = m;
+        movingEntry = true;
+      }
       entry = e;
     }
     final cCols = entry?.cols;
     final cDue = entry?.due;
     final nowMs = _nowMs;
+    final nearBase = nearShadowTtlMs;
 
     var outIdx = _triCount;
     final startTri = outIdx;
@@ -1047,13 +1097,14 @@ class SoftwareRenderer3D {
       if (cCols != null && !needsClip) {
         final shadowsNow = _shadows;
         nearMoving =
+            !movingEntry &&
             shadowsNow != null &&
             (shadowsNow.nearMoving(awx + ex, awy + ey, awz + ez) ||
                 shadowsNow.nearMoving(bwx + ex, bwy + ey, bwz + ez) ||
                 shadowsNow.nearMoving(cwx + ex, cwy + ey, cwz + ez));
         final left = cDue![t] - nowMs;
         // Near a moving caster a triangle is re-shaded every ~40 ms.
-        if (left > 0 && (!nearMoving || left <= 60)) {
+        if (left > 0 && (!nearMoving || left <= nearBase + 40)) {
           final o = t * 3;
           _triColor[colorBase] = cCols[o];
           _triColor[colorBase + 1] = cCols[o + 1];
@@ -1144,7 +1195,13 @@ class SoftwareRenderer3D {
           cCols[o + 1] = _triColor[colorBase + 1];
           cCols[o + 2] = _triColor[colorBase + 2];
           final jitter = ((t * 40503) >> 4) & 127;
-          cDue![t] = nowMs + (nearMoving ? 20 + (jitter & 31) : _colorTtlMs + jitter);
+          cDue![t] =
+              nowMs +
+              (nearMoving
+                  ? nearBase + (jitter & 31)
+                  : movingEntry
+                  ? 90 + (jitter & 63)
+                  : _colorTtlMs + jitter);
         }
       }
 
@@ -1450,6 +1507,10 @@ class SoftwareRenderer3D {
     final spareColor = _prevColor;
     _prevColor = _nextColor;
     _nextColor = spareColor..clear();
+    final spareMv = _mvPrev;
+    _mvPrev = _mvNext;
+    _mvNext = spareMv..clear();
+    _mvOrd.clear();
     final spareSeen = _seenPrev;
     _seenPrev = _seenNext;
     _seenNext = spareSeen..clear();

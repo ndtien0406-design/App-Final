@@ -11,7 +11,10 @@ class Geometry {
 
   static int beamCost(double length, int unitRate, BridgeMaterial material) {
     final rate = material == BridgeMaterial.road ? unitRate : material.unitRate;
-    return roundTiesUp(length * rate);
+    // Gọt nhiễu dấu phẩy động (1e-6 đồng) trước khi làm tròn tiền: cùng một
+    // thanh phải luôn ra cùng một giá dù toạ độ khớp lấy từ con trỏ (x.xxxxx4)
+    // hay từ id `j_x_y` (x.xx), kể cả khi giá nằm đúng nửa đồng (vd 142,5).
+    return roundTiesUp((length * rate * 1e6).roundToDouble() / 1e6);
   }
 
   static String _fmtNum(double v) =>

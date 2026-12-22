@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../../core/api.dart';
 import '../../data/audio_service.dart';
@@ -9,6 +10,7 @@ import '../../data/store.dart';
 import '../../data/tutorial_store.dart';
 import '../../scene/build_camera.dart';
 import '../../scene/quarry_scene.dart';
+import '../theme/motion.dart';
 import 'analysis_job.dart';
 import 'tutorial_controller.dart';
 
@@ -107,6 +109,7 @@ class PointerState extends ChangeNotifier {
   set selected(String? v) {
     if (_selected == v) return;
     _selected = v;
+    if (v != null) camera.skipIntro(); // chạm vào cảnh: bỏ phân cảnh mở đầu
     notifyListeners();
   }
 
@@ -114,6 +117,7 @@ class PointerState extends ChangeNotifier {
   set dragFrom(String? v) {
     if (_dragFrom == v) return;
     _dragFrom = v;
+    if (v != null) camera.skipIntro();
     notifyListeners();
   }
 
@@ -128,6 +132,7 @@ class PointerState extends ChangeNotifier {
   set cursor(Offset? v) {
     if (_cursor == v) return;
     _cursor = v;
+    if (v != null) camera.skipIntro();
     notifyListeners();
   }
 
@@ -182,6 +187,25 @@ class GameViewModel extends ChangeNotifier {
     );
     _choose(startLevel);
     store.prepareSuspend = _flushSave;
+    pointer.camera.onFinishFramed = _handleFinishFramed;
+  }
+
+  /// Camera đã đẩy xong khi xe tới đích / cầu sập: khung kết thúc ổn định, bảng
+  /// kết quả có thể hiện. Chỉ là tín hiệu; không có ai nghe thì mọi thứ vẫn như cũ.
+  VoidCallback? onFinishFramed;
+  bool get finishFramed => pointer.camera.finishFramed;
+  void _handleFinishFramed() {
+    onFinishFramed?.call();
+    // Camera gọi ngay trong lúc vẽ cảnh: báo cho giao diện ở cuối khung hình
+    // (setState giữa khung gây "Build scheduled during frame").
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      binding.addPostFrameCallback((_) {
+        if (!_disposed) notifyListeners();
+      });
+    } else {
+      notifyListeners();
+    }
   }
 
   final Store store;
@@ -255,8 +279,9 @@ class GameViewModel extends ChangeNotifier {
 
   // ---- Điểm neo gợi ý (các hình thoi vàng đặt sẵn ở hai bờ) ----
   bool _showAnchorHints = false;
-  bool get showAnchorHints => _showAnchorHints;
+  bool get showAnchorHints => !Terrain.freeAnchoring || _showAnchorHints;
   void toggleAnchorHints() {
+    if (!Terrain.freeAnchoring) return;
     setAnchorHints(!_showAnchorHints);
     sfx.tick();
     setMessage(
@@ -269,6 +294,7 @@ class GameViewModel extends ChangeNotifier {
   /// Bật/tắt hiện các neo vàng đặt sẵn (gắn với nút "Gợi ý": gợi ý lời giải
   /// dùng chính các neo này nên phải hiện cùng lúc).
   void setAnchorHints(bool v) {
+    if (!Terrain.freeAnchoring) return;
     _hintTimer?.cancel();
     if (v) {
       _hintTimer = Timer(const Duration(seconds: 6), () {
@@ -306,7 +332,7 @@ class GameViewModel extends ChangeNotifier {
 
   /// Neo gợi ý đang bị ẩn (chưa nối thanh nào vào).
   Set<String> get hiddenHintIds {
-    if (_showAnchorHints) return const {};
+    if (showAnchorHints) return const {};
     if (!identical(_hintsBeams, _beams) || !identical(_hintsLevel, _level)) {
       _refreshHintSets();
     }
@@ -342,7 +368,7 @@ class GameViewModel extends ChangeNotifier {
 
   /// Neo gợi ý cần hiện (chỉ khi người chơi bấm "Gợi ý", vài giây rồi tự ẩn).
   Set<String> get revealedAnchorIds {
-    if (!_showAnchorHints) return const {};
+    if (!Terrain.freeAnchoring || !_showAnchorHints) return const {};
     if (!identical(_hintsBeams, _beams) || !identical(_hintsLevel, _level)) {
       _refreshHintSets();
     }
@@ -728,6 +754,7 @@ class GameViewModel extends ChangeNotifier {
   set intro(bool v) {
     if (_intro == v) return;
     _intro = v;
+    if (!v) pointer.camera.skipIntro(); // đóng thẻ giới thiệu: bỏ lia ngay
     notifyListeners();
   }
 
@@ -838,8 +865,20 @@ class GameViewModel extends ChangeNotifier {
     store.lastLevel = entry.level.id;
     screen = AppScreen.play;
     _intro = entry.showIntro;
+    // Phân cảnh mở đầu: chờ cửa saloon mở rồi lia về khung xây (chỉ khi vào
+    // màn). Thời gian chờ chỉ là dự phòng; cửa mở thì gọi [releaseCameraIntro].
+    final firstVisit =
+        !entry.level.isCustom && !store.progress(entry.level.id).isCompleted;
+    pointer.camera.armIntro(
+      hold:
+          (firstVisit ? Motion.posterHold : const Duration(milliseconds: 900)) +
+          const Duration(milliseconds: 750),
+    );
     notifyListeners();
   }
+
+  /// Cửa saloon đã hé mở lộ màn chơi: phân cảnh camera mở đầu bắt đầu lia.
+  void releaseCameraIntro() => pointer.camera.releaseIntro();
 
   void endLevelEntry(LevelEntry entry) {
     if (identical(_levelEntry, entry)) {
@@ -914,7 +953,16 @@ class GameViewModel extends ChangeNotifier {
     }
   }
 
+  /// Lý do từ chối gần nhất (đang hiện trên điện tín khi `message` còn bằng nó).
+  String? _lastReject;
+
+  /// Điện tín đang hiện là LÝ DO TỪ CHỐI thanh/thao tác (thanh trùng, quá dài,
+  /// xuyên đất...). Giao diện ưu tiên nó hơn hướng dẫn để người chơi luôn thấy.
+  bool get showingRejection =>
+      _message.isNotEmpty && _lastReject != null && _message == _lastReject;
+
   void _reject(String reason) {
+    _lastReject = reason;
     setMessage(reason);
     sfx.error();
     buzz(HapticKind.reject);
@@ -971,9 +1019,15 @@ class GameViewModel extends ChangeNotifier {
     _gridPoints = Lattice.points(
       next,
     ).map((p) => Lattice.joint(next, p.x, p.y)).toList();
+    _remappedTerrain = 0;
+    _droppedOnRestore = 0;
     _beams = resumeDraft
         ? _restore(store.progress(next.id).savedBeams)
         : const [];
+    final restoreNote = (_remappedTerrain > 0 || _droppedOnRestore > 0)
+        ? 'Cầu cũ có neo đất tự do, tớ đã đổi sang neo cố định gần nhất'
+              '${_droppedOnRestore > 0 ? ' và gỡ $_droppedOnRestore thanh không khớp' : ''}.'
+        : null;
     _level = _working(_beams);
     _history.clear();
     _anchorPool.clear();
@@ -982,7 +1036,7 @@ class GameViewModel extends ChangeNotifier {
     _weakJoints = const {};
     _material = BridgeMaterial.road;
     _hintLevel = 0;
-    _message = '';
+    _message = restoreNote ?? '';
     _panel = null;
     _stress = const {};
     _braceHints = const [];
@@ -1009,7 +1063,7 @@ class GameViewModel extends ChangeNotifier {
     // Khớp tự do ở vị trí bất kỳ: id mã hoá luôn toạ độ.
     final p = Lattice.parse(id);
     if (p != null) return Lattice.joint(_level, p.x, p.y);
-    final t = Terrain.parse(id);
+    final t = Terrain.freeAnchoring ? Terrain.parse(id) : null;
     if (t != null) return Terrain.anchorAt(t.x, t.y);
     return null;
   }
@@ -1028,10 +1082,36 @@ class GameViewModel extends ChangeNotifier {
     );
   }
 
+  /// Neo cố định gần (x,y) nhất trong 1 ô (null nếu không có).
+  Anchor? _nearestFixed(double x, double y) {
+    Anchor? best;
+    var bd = 1.0;
+    for (final a in _base.anchors) {
+      if (!Lattice.isFixed(a)) continue;
+      final d = hypot2d(a.x - x, a.y - y);
+      if (d <= bd) {
+        bd = d;
+        best = a;
+      }
+    }
+    return best;
+  }
+
+  /// Số neo đất tự do (`t_*`) đã chuyển về neo cố định lúc nạp thiết kế cũ.
+  int _remappedTerrain = 0;
+
   String? _canonicalJointId(String id) {
+    final t = Terrain.parse(id);
+    if (t != null && !Terrain.freeAnchoring) {
+      // Thiết kế cũ dùng neo đất tự do: chuyển về neo cố định gần nhất.
+      final near = _nearestFixed(t.x, t.y);
+      if (near == null) return null;
+      _remappedTerrain++;
+      return near.id;
+    }
     if (_base.anchors.any((a) => a.id == id) ||
         Lattice.parse(id) != null ||
-        Terrain.parse(id) != null) {
+        t != null) {
       return id;
     }
     if (_base.id == 8 && id == 'tower') {
@@ -1045,12 +1125,17 @@ class GameViewModel extends ChangeNotifier {
     return Lattice.joint(_base, x, y).id;
   }
 
+  int _droppedOnRestore = 0;
+
   List<Beam> _restore(List<Beam> saved) {
     final kept = <Beam>[];
     for (final b in saved) {
       final from = _canonicalJointId(b.fromId);
       final to = _canonicalJointId(b.toId);
-      if (from == null || to == null) continue;
+      if (from == null || to == null) {
+        _droppedOnRestore++;
+        continue;
+      }
       final full = Lattice.resolve(_base, [
         ...kept,
         b.copyWith(fromId: from, toId: to),
@@ -1061,8 +1146,12 @@ class GameViewModel extends ChangeNotifier {
         if (x.id == from) a = x;
         if (x.id == to) c = x;
       }
-      if (a == null || c == null) continue;
+      if (a == null || c == null) {
+        _droppedOnRestore++;
+        continue;
+      }
       final check = Rules.validate(a, c, kept, full, b.material);
+      if (!check.allowed) _droppedOnRestore++;
       if (check.allowed) {
         kept.add(
           b.copyWith(
@@ -1851,13 +1940,47 @@ class GameViewModel extends ChangeNotifier {
     final reason = runBlockReason;
     if (reason == null) return;
     pointer.reset();
+    if (_beams.isNotEmpty) _checkResult = Rules.evaluate(_level, _beams);
     _reject(reason);
+  }
+
+  TestResult? _checkResult;
+
+  /// Kết quả nút "Kiểm tra" (chưa chạy xe) cho tới khi người chơi sửa cầu.
+  TestResult? get checkResult => _checkResult;
+
+  /// Kiểm tra tĩnh: có đường liên tục nối hai đầu trong ngân sách không? Nếu
+  /// đạt, đường hợp lệ được tô sáng (cả trên bản vẽ lẫn cảnh) và giữ cho tới
+  /// khi sửa cầu; nếu không, điện tín nêu rõ điều kiện chưa đạt và đầu mút cụt
+  /// của mặt đường được đánh dấu đỏ.
+  TestResult checkBridge() {
+    leaveTest();
+    pointer.reset();
+    final result = _beams.isEmpty
+        ? Rules.evaluate(_level, const [])
+        : Rules.evaluate(_level, _beams);
+    _checkResult = result;
+    if (result.passed) {
+      _validatedRoute = Set.unmodifiable(result.pathBeamIds);
+      _weakBeam = null;
+      setMessage(
+        'Đường thông suốt: ${result.pathBeamIds.length} thanh nối hai bờ, '
+        '\$${result.totalCost}/\$${_level.budget}, còn \$${result.remainingBudget}.',
+      );
+      buzz(HapticKind.place);
+      sfx.place(BridgeMaterial.road);
+    } else {
+      _reject(_invalidRouteReason(result));
+    }
+    notifyListeners();
+    return result;
   }
 
   void runTest() {
     leaveTest();
     final result = Rules.evaluate(_level, _beams);
     if (!result.passed) {
+      _checkResult = result;
       _reject(_invalidRouteReason(result));
       return;
     }
@@ -1873,7 +1996,9 @@ class GameViewModel extends ChangeNotifier {
     _boatHorned = false;
     _paused = false;
     _scrubFrame = null;
-    pointer.camera.snapToDefault();
+    // Không còn snapToDefault(): camera trượt khỏi khung xây của người chơi
+    // (zoom/pan/góc) sang camera chạy thử, và quay về đúng khung đó.
+    pointer.camera.endFinishPush(snap: true);
     final next = Simulation(_level, _beams, _buildMode.collapseScale);
     _simFrame = next.frame();
     _sim = next;
@@ -2030,6 +2155,7 @@ class GameViewModel extends ChangeNotifier {
     _replay = frames.isNotEmpty ? frames : [run.frame()];
     _replayIndex = _replay.length - 1;
     _sim = null;
+    pointer.camera.beginFinishPush();
 
     if (passed) {
       _defeats.remove(_level.id);
@@ -2053,6 +2179,7 @@ class GameViewModel extends ChangeNotifier {
 
   void leaveTest() {
     _validatedRoute = const {};
+    _checkResult = null;
     _countdownTimer?.cancel();
     sfx.stopLoops();
     music.clearDuck();
@@ -2063,6 +2190,7 @@ class GameViewModel extends ChangeNotifier {
     _countdown = 0;
     _replay = const [];
     _outcome = null;
+    pointer.camera.endFinishPush();
     _inspectingReplay = false;
     notifyListeners();
   }
@@ -2073,11 +2201,19 @@ class GameViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void saveCustom(Level value) {
-    store.saveCustomLevel(value);
+  /// Lưu màn tự tạo rồi vào chơi. Lớp lưu trữ kiểm lại dữ liệu; nếu bị từ chối
+  /// thì giữ nguyên trình chỉnh, hiện lý do và trả về các lỗi.
+  List<InputIssue> saveCustom(Level value) {
+    try {
+      store.saveCustomLevel(value);
+    } on InputRejected catch (e) {
+      sfx.error();
+      return e.issues;
+    }
     _customLevels = store.customLevels();
     panel = null;
     play(value, showIntro: false);
+    return const [];
   }
 
   @override

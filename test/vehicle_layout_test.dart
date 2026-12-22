@@ -2,6 +2,9 @@
 // drags a tender and two cars, ~9 units) must stand on the start bank: not
 // over the gorge, not inside earth, not on top of a prop or a piece of
 // scenery, wheels on the road. Checked on numbers for all 12 levels.
+@Tags(['fast'])
+library;
+
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -86,16 +89,18 @@ void main() {
       // 3. rigid long vehicle needs a flat road under all of it.
       if (b.m.kind == VehicleModelKind.locomotive) {
         final dy = (g.roadHeight(b.x1) - g.roadHeight(b.x0)).abs();
-        if (dy > 0.05)
+        if (dy > 0.05) {
           bad.add('rigid train on a slope, drop ${dy.toStringAsFixed(2)}');
+        }
       }
       // 4. the road is steep nowhere under the vehicle.
       for (var x = b.x0; x < b.x1 - 1.0; x += 0.5) {
         final s = (g.roadHeight(x + 1.0) - g.roadHeight(x)).abs();
-        if (s > 0.5)
+        if (s > 0.5) {
           bad.add(
             'road slope ${s.toStringAsFixed(2)} at x=${x.toStringAsFixed(2)}',
           );
+        }
       }
 
       // 5. nothing stands on the vehicle footprint (plus a margin).

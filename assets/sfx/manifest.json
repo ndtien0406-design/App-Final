@@ -557,19 +557,27 @@
    "group": "amb"
   },
   "thunder_1.ogg": {
-   "ms": 5000,
+   "ms": 4200,
    "group": "amb"
   },
   "thunder_2.ogg": {
-   "ms": 6500,
+   "ms": 4800,
    "group": "amb"
   },
   "thunder_3.ogg": {
-   "ms": 8500,
+   "ms": 6200,
    "group": "amb"
   },
   "thunder_4.ogg": {
-   "ms": 7000,
+   "ms": 7600,
+   "group": "amb"
+  },
+  "thunder_5.ogg": {
+   "ms": 8600,
+   "group": "amb"
+  },
+  "thunder_6.ogg": {
+   "ms": 9800,
    "group": "amb"
   }
  }

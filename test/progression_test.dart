@@ -1,4 +1,7 @@
 // Cấp bậc, thành tích và thống kê: logic thuần (không cần giao diện).
+@Tags(['fast'])
+library;
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -157,7 +160,11 @@ void main() {
 
     test('lưu màn tự tạo được đếm một lần cho mỗi màn mới', () async {
       final (store, _) = await _open();
-      final custom = l1.copyWith(id: 101, isCustom: true);
+      final custom = l1.copyWith(
+        id: 101,
+        isCustom: true,
+        name: 'Cầu của tôi',
+      );
       store.saveCustomLevel(custom);
       store.saveCustomLevel(custom);
       expect(store.stats.customLevelsMade, 1);

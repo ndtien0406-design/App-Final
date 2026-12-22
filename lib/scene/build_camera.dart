@@ -1,7 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Size;
 
+import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/foundation.dart';
+
+import '../ui/theme/motion.dart';
+import 'camera_motion.dart';
 
 /// Góc nhìn có sẵn (preset) cho camera xây cầu. Góc tính bằng radian:
 /// [yaw] xoay quanh trục đứng (dương = mắt dịch sang phải, thấy mặt phải),
@@ -93,9 +97,13 @@ class BuildCameraController extends ChangeNotifier {
   double _yaw = 0.0;
   double _pitch = 0.0;
 
-  // Hoạt ảnh đổi góc nhìn (ease ~350ms).
+  // Hoạt cảnh đổi khung nhìn (preset góc, "về vị trí ban đầu"): nội suy ĐỒNG
+  // THỜI yaw, pitch, zoom và pan trong Motion.cameraPreset. Một tiến độ duy nhất
+  // nên không còn hai hoạt cảnh lệch pha nhau.
   bool _viewAnim = false;
-  double _vy0 = 0, _vp0 = 0, _vy1 = 0, _vp1 = 0, _vt = 0;
+  final CameraBlend _vt = CameraBlend();
+  double _vy0 = 0, _vp0 = 0, _vz0 = 1, _vy1 = 0, _vp1 = 0, _vz1 = 1;
+  Offset _vo0 = Offset.zero, _vo1 = Offset.zero;
   Size _size = const Size(400, 800);
 
   // Quán tính.
@@ -106,11 +114,32 @@ class BuildCameraController extends ChangeNotifier {
 
   void _touch() => _lastTouchMicros = DateTime.now().microsecondsSinceEpoch;
 
-  // Hoạt ảnh reset.
-  bool _resetting = false;
-  double _rz0 = 1;
-  Offset _rp0 = Offset.zero;
-  double _rt = 0;
+  // ---- Chuyển động camera cấp cảnh (xây <-> chạy thử, mở màn, kết thúc) ----
+  // Trạng thái nằm ở đây (không nằm trong widget cảnh) để test được từng khung
+  // và để cử chỉ của người chơi huỷ / rút ngắn hoạt cảnh ngay lập tức.
+
+  /// 0 = khung xây, 1 = camera chạy thử / toàn cảnh.
+  // Ease sine (êm hơn cubic ở hai đầu): với cubic, 25% thời gian đầu và cuối
+  // gần như đứng yên nên cả hoạt cảnh chỉ "thấy" được ~0.6 s trên 1.1 s.
+  final CameraBlend _run = CameraBlend(curve: Curves.easeInOutSine);
+
+  /// Phân cảnh mở đầu khi vào màn: tiến độ 0..1 (tuyến tính).
+  final CameraBlend _intro = CameraBlend(curve: Curves.linear);
+  bool _introArmed = false;
+  double _introHold = 0.0; // giây chờ trước khi lia (cửa saloon còn che)
+
+  /// Đẩy nhẹ vào khi xe tới đích / cầu sập: 0..1.
+  final CameraBlend _push = CameraBlend();
+  bool _pushFramedSent = false;
+
+  /// Gọi một lần khi camera đã đẩy xong (khung kết thúc ổn định): bảng kết quả
+  /// có thể chờ tín hiệu này (hoặc bỏ qua, cứ hiện như cũ).
+  VoidCallback? onFinishFramed;
+
+  /// Chỉ cho test: khi true, [tick] của widget cảnh KHÔNG làm các hoạt cảnh
+  /// tiến lên; test tự gọi [advance] với dt mong muốn.
+  @visibleForTesting
+  bool frozen = false;
 
   double get zoom => _zoom;
   Offset get pan => _pan;
@@ -144,14 +173,20 @@ class BuildCameraController extends ChangeNotifier {
 
   /// true khi đang ở khung mặc định (không zoom, không pan, góc 2D).
   bool get isDefault =>
-      !_resetting &&
       !_viewAnim &&
       _zoom <= 1.0005 &&
       _pan.distanceSquared < 0.25 &&
       isOrtho2D;
 
-  /// true khi controller còn cần `tick` (quán tính / reset / đổi góc đang chạy).
-  bool get isAnimating => _coasting || _resetting || _viewAnim;
+  /// true khi controller còn cần `tick` (quán tính, đổi khung, chạy thử, mở
+  /// màn, đẩy kết thúc). Cảnh dùng cờ này để giữ tốc độ vẽ `runFps` khi camera
+  /// đang chuyển động (kể cả chuyển động do hoạt cảnh gây ra).
+  bool get isAnimating =>
+      _coasting ||
+      _viewAnim ||
+      _run.moving ||
+      _introArmed ||
+      _push.moving;
 
   /// true khi người dùng vừa thao tác (dùng để tạm tăng FPS cảnh tĩnh).
   bool get isInteracting =>
@@ -179,10 +214,19 @@ class BuildCameraController extends ChangeNotifier {
     );
   }
 
+  /// Người chơi chạm / kéo / xoay: quyền điều khiển thuộc về họ NGAY. Huỷ hoạt
+  /// cảnh đổi khung (giữ nguyên giá trị đang có, không nhảy), rút ngắn phân
+  /// cảnh mở đầu và việc quay về khung xây.
+  void _takeOver() {
+    _viewAnim = false;
+    skipIntro();
+    if (_run.target == 0.0) _run.expedite();
+  }
+
   /// Phóng/thu tương đối quanh điểm [focal] (toạ độ widget).
   void pinch(double scale, Offset focal) {
     if (scale.isNaN || scale <= 0) return;
-    _resetting = false;
+    _takeOver();
     _coasting = false;
     final nz = (_zoom * scale).clamp(minZoom, maxZoom).toDouble();
     if (nz == _zoom) return;
@@ -198,7 +242,7 @@ class BuildCameraController extends ChangeNotifier {
   /// Kéo cảnh theo [d] pixel (delta của ngón tay).
   void panBy(Offset d) {
     if (d == Offset.zero) return;
-    _resetting = false;
+    _takeOver();
     _coasting = false;
     final now = DateTime.now().microsecondsSinceEpoch;
     if (_lastPanMicros != 0) {
@@ -230,32 +274,34 @@ class BuildCameraController extends ChangeNotifier {
     }
   }
 
-  /// Về khung mặc định: zoom 1, pan 0 và góc 2D vuông góc (ease ~0.35 s).
+  /// Về khung mặc định: zoom 1, pan 0 và góc 2D vuông góc. Nội suy đồng thời
+  /// cả bốn tham số trong [Motion.cameraPreset].
   void reset() {
     if (isDefault) return;
+    skipIntro();
     _coasting = false;
     _vel = Offset.zero;
     _lastPanMicros = 0;
-    if (_zoom > 1.0005 || _pan.distanceSquared >= 0.25) {
-      _resetting = true;
-      _rz0 = _zoom;
-      _rp0 = _pan;
-      _rt = 0;
-    }
-    _startViewAnim(0, 0);
+    _touch();
+    _startViewAnim(0, 0, zoom: 1.0, pan: Offset.zero);
     notifyListeners();
   }
 
-  /// Về zoom 1 / pan 0 ngay, không hoạt ảnh (khi vào chạy thử). KHÔNG đổi góc
-  /// nhìn người chơi đã chọn; muốn về 2D hãy gọi [snapTo2D].
+  /// Về zoom 1 / pan 0 ngay, không hoạt ảnh (khi vào màn mới). KHÔNG đổi góc
+  /// nhìn người chơi đã chọn; muốn về 2D hãy gọi [snapTo2D]. Chạy thử KHÔNG gọi
+  /// hàm này nữa: khung xây (zoom/pan/góc) được giữ để quay về đúng chỗ cũ.
   void snapToDefault() {
-    if (_zoom == 1 && _pan == Offset.zero && !_resetting && !_coasting) return;
+    if (_viewAnim) {
+      // Hoạt cảnh góc vẫn chạy tiếp, chỉ bỏ phần zoom/pan.
+      _vz0 = _vz1 = 1;
+      _vo0 = _vo1 = Offset.zero;
+    }
+    if (_zoom == 1 && _pan == Offset.zero && !_coasting) return;
     _zoom = 1;
     _pan = Offset.zero;
     _vel = Offset.zero;
     _lastPanMicros = 0;
     _coasting = false;
-    _resetting = false;
     notifyListeners();
   }
 
@@ -268,14 +314,17 @@ class BuildCameraController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Về 2D vuông góc có hoạt ảnh (~0.35 s), giữ nguyên zoom/pan.
+  /// Về 2D vuông góc có hoạt ảnh ([Motion.cameraPreset]), giữ nguyên zoom/pan.
   void to2D() => setView(yaw: 0, pitch: 0);
 
   /// Đổi góc nhìn (radian). Tham số bỏ trống giữ nguyên giá trị hiện tại.
+  /// Có hoạt ảnh thì yaw và pitch (và zoom/pan nếu đang về mặc định) cùng đi
+  /// trong [Motion.cameraPreset].
   void setView({double? yaw, double? pitch, bool animate = true}) {
     final ty = (yaw ?? _yaw).clamp(-maxYaw, maxYaw).toDouble();
     final tp = (pitch ?? _pitch).clamp(minPitchFor(ty), maxPitch).toDouble();
     _touch();
+    skipIntro();
     if (!animate) {
       _viewAnim = false;
       if (ty == _yaw && tp == _pitch) return;
@@ -308,7 +357,7 @@ class BuildCameraController extends ChangeNotifier {
   /// kéo dọc = nghiêng). Kéo sang phải xoay cảnh sang phải (mắt sang trái).
   void orbit(Offset delta) {
     if (delta == Offset.zero) return;
-    _viewAnim = false;
+    _takeOver();
     final ny = (_yaw - delta.dx * orbitRadPerPx)
         .clamp(-maxYaw, maxYaw)
         .toDouble();
@@ -322,19 +371,134 @@ class BuildCameraController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _startViewAnim(double ty, double tp) {
+  void _startViewAnim(double ty, double tp, {double? zoom, Offset? pan}) {
     _viewAnim = true;
     _vy0 = _yaw;
     _vp0 = _pitch;
+    _vz0 = _zoom;
+    _vo0 = _pan;
     _vy1 = ty;
     _vp1 = tp;
-    _vt = 0;
+    _vz1 = zoom ?? _zoom;
+    _vo1 = pan ?? _pan;
+    // Nghiêng lên (vào 3D): rời góc nhỏ thật nhanh rồi hạ cánh êm; về 2D: đi từ
+    // từ ở góc lớn và lướt nhanh qua vùng góc nhỏ. Góc rất nhỏ (~2-12°) là chỗ
+    // địa hình 3D còn lộ "đáy trống dưới nước", nên không để camera nấn ná ở đó.
+    final tiltsUp =
+        math.max(ty.abs(), tp.abs()) >= math.max(_yaw.abs(), _pitch.abs());
+    _vt
+      ..curve = tiltsUp ? Curves.fastOutSlowIn : Curves.fastOutSlowIn.flipped
+      ..snap(0)
+      ..goTo(1);
   }
 
+  // ---------------------------------------------------------------------------
+  // Xây dựng <-> chạy thử
+  // ---------------------------------------------------------------------------
+
+  /// Đặt chế độ camera: [run] = true là camera chạy thử / toàn cảnh. Chuyển
+  /// bằng [Motion.cameraToRun], ease cubic; gọi lại với giá trị ngược khi đang
+  /// đi giữa chừng thì đảo chiều mượt từ đúng vị trí hiện tại. [snap] đặt thẳng
+  /// (khởi tạo cảnh), không hoạt cảnh.
+  void setRunMode(bool run, {bool snap = false}) {
+    final t = run ? 1.0 : 0.0;
+    if (snap) {
+      _run.snap(t);
+      return;
+    }
+    if (_run.target == t) return;
+    _run.goTo(t);
+    if (run) skipIntro();
+  }
+
+  /// true khi camera đang (hoặc đang đi tới) chế độ chạy thử.
+  bool get runMode => _run.target == 1.0;
+
+  /// 0 = khung xây, 1 = camera chạy thử (đã ease).
+  double get runBlend => _run.eased;
+
+  /// true khi đang chuyển giữa hai chế độ.
+  bool get runTransitioning => _run.moving;
+
+  // ---------------------------------------------------------------------------
+  // Phân cảnh mở đầu khi vào màn
+  // ---------------------------------------------------------------------------
+
+  /// Bắt đầu phân cảnh mở đầu (lia từ góc cao/nghiêng qua khe vực rồi về khung
+  /// xây). Chờ [hold] (cửa saloon còn che) rồi chạy [Motion.cameraIntro]. Chỉ
+  /// gọi khi VÀO màn; đổi chế độ xây hay mở lại bảng không phát lại. Đặt lại
+  /// chế độ chạy thử về khung xây ngay (đang bị cửa che).
+  void armIntro({Duration hold = Duration.zero}) {
+    _run.snap(0);
+    _introArmed = true;
+    _introHold = motionSeconds(hold);
+    _intro
+      ..snap(0)
+      ..goTo(1);
+    notifyListeners();
+  }
+
+  /// Cửa saloon đã mở: bắt đầu lia ngay (bỏ phần chờ còn lại của [armIntro]).
+  void releaseIntro() {
+    if (_introArmed) _introHold = 0.0;
+  }
+
+  /// Rời phân cảnh ngay: vẫn lia tiếp về khung xây rất nhanh (không nhảy cóc).
+  void skipIntro() {
+    if (!_introArmed) return;
+    _introHold = 0.0;
+    _intro.expedite(6.0);
+  }
+
+  bool get introActive => _introArmed;
+
+  /// Đang chờ cửa mở (chưa lia): cảnh đứng ở góc đầu phân cảnh.
+  bool get introHolding => _introArmed && _introHold > 0.0;
+
+  /// Tiến độ tuyến tính 0..1 của phân cảnh.
+  double get introProgress => _intro.linear;
+
+  /// Mức "còn ở góc mở đầu" 1 -> 0 (đã ease): 1 = góc cao/nghiêng, 0 = khung xây.
+  double get introBlend {
+    if (!_introArmed) return 0.0;
+    const lead = 0.04; // giữ thoáng góc đầu rồi mới lia
+    final q = ((_intro.linear - lead) / (1.0 - lead)).clamp(0.0, 1.0);
+    return 1.0 - Curves.easeInOutSine.transform(q);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Kết thúc màn: đẩy nhẹ vào
+  // ---------------------------------------------------------------------------
+
+  /// Xe tới đích / cầu sập: camera đẩy chậm vào ([Motion.cameraFinish]).
+  void beginFinishPush() {
+    _pushFramedSent = false;
+    _push.goTo(1);
+  }
+
+  /// Quay về khung thường (về xây dựng / chạy lại / sang màn khác).
+  void endFinishPush({bool snap = false}) {
+    _pushFramedSent = false;
+    if (snap) {
+      _push.snap(0);
+    } else {
+      _push.goTo(0);
+    }
+  }
+
+  /// 0..1 (đã ease): mức đẩy vào hiện tại.
+  double get finishPush => _push.eased;
+
+  /// true khi đã đẩy xong và khung kết thúc ổn định.
+  bool get finishFramed => _push.linear >= 1.0;
+
   /// Gọi mỗi khung hình bởi widget cảnh. [dt] giây. Trả về true nếu còn chạy.
-  bool tick(double dt) {
+  bool tick(double dt) => frozen ? isAnimating : advance(dt);
+
+  /// Tiến mọi hoạt cảnh [dt] giây (test gọi trực tiếp khi [frozen]).
+  bool advance(double dt) {
     if (dt <= 0) return isAnimating;
-    if (!_resetting && !_coasting && _lastPanMicros != 0) {
+    if (!_coasting && _lastPanMicros != 0) {
       // Tay đã ngừng nhập > 60ms mà chưa gọi endPan: coi như thả.
       final gap = DateTime.now().microsecondsSinceEpoch - _lastPanMicros;
       if (gap > 60000 && gap < 160000 && _vel.distance > 160) {
@@ -344,46 +508,49 @@ class BuildCameraController extends ChangeNotifier {
         _vel = Offset.zero;
       }
     }
+
+    // Chuyển động cấp cảnh: không notify mỗi khung (cảnh tự đọc giá trị khi vẽ),
+    // chỉ báo một lần khi xong để lớp phủ chiếu lại neo.
+    if (_run.moving) {
+      _run.step(dt, motionSeconds(Motion.cameraToRun));
+      if (!_run.moving) notifyListeners();
+    }
+    if (_introArmed) {
+      if (_introHold > 0.0) {
+        _introHold = math.max(0.0, _introHold - dt);
+      } else {
+        _intro.step(dt, motionSeconds(Motion.cameraIntro));
+        if (!_intro.moving) {
+          _introArmed = false;
+          notifyListeners();
+        }
+      }
+    }
+    if (_push.moving) {
+      _push.step(dt, motionSeconds(Motion.cameraFinish));
+      if (!_push.moving && _push.linear >= 1.0 && !_pushFramedSent) {
+        _pushFramedSent = true;
+        onFinishFramed?.call();
+      }
+    }
+
     if (_viewAnim) {
-      _vt += dt / 0.35;
-      final t = _vt.clamp(0.0, 1.0).toDouble();
-      final e = t * t * (3 - 2 * t);
-      if (t >= 1) {
+      final more = _vt.step(dt, motionSeconds(Motion.cameraPreset));
+      if (!more) {
         _viewAnim = false;
         _yaw = _vy1;
         _pitch = _vp1;
+        _zoom = _vz1;
+        _pan = _clampPan(_vo1, _zoom);
       } else {
+        final e = _vt.eased;
         _yaw = _vy0 + (_vy1 - _vy0) * e;
         _pitch = _vp0 + (_vp1 - _vp0) * e;
-      }
-      if (_resetting) {
-        _rt += dt / 0.35;
-        final tr = _rt.clamp(0.0, 1.0).toDouble();
-        final er = 1 - math.pow(1 - tr, 3).toDouble();
-        _zoom = _rz0 + (1 - _rz0) * er;
-        _pan = _rp0 * (1 - er);
-        if (tr >= 1) {
-          _resetting = false;
-          _zoom = 1;
-          _pan = Offset.zero;
-        }
+        _zoom = _vz0 + (_vz1 - _vz0) * e;
+        _pan = _clampPan(_vo0 + (_vo1 - _vo0) * e, _zoom);
       }
       notifyListeners();
       return true;
-    }
-    if (_resetting) {
-      _rt += dt / 0.35;
-      final t = _rt.clamp(0.0, 1.0).toDouble();
-      final e = 1 - math.pow(1 - t, 3).toDouble();
-      _zoom = _rz0 + (1 - _rz0) * e;
-      _pan = _rp0 * (1 - e);
-      if (t >= 1) {
-        _resetting = false;
-        _zoom = 1;
-        _pan = Offset.zero;
-      }
-      notifyListeners();
-      return _resetting;
     }
     if (_coasting) {
       final np = _clampPan(_pan + _vel * dt, _zoom);
@@ -398,9 +565,9 @@ class BuildCameraController extends ChangeNotifier {
         _coasting = false;
       }
       notifyListeners();
-      return _coasting;
+      return true;
     }
-    return false;
+    return isAnimating;
   }
 
   /// toạ độ cơ sở (zoom=1,pan=0) -> toạ độ màn hình.

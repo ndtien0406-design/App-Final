@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/api.dart';
 import '../theme/western_theme.dart';
 import '../view_models/game_view_model.dart';
+import 'input_fields.dart';
 
 // Giấy bản vẽ kỹ sư xanh (blueprint) phối da và đồng thau.
 const Color _kBlueprint = Color(0xFF1E3A4C);
@@ -300,9 +301,7 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
   void initState() {
     super.initState();
     final init = _initial;
-    _nameCtrl = TextEditingController(
-      text: init?.name ?? 'Màn Tự Tạo: Nhịp Cầu Sáng Tạo',
-    );
+    _nameCtrl = TextEditingController(text: init?.name ?? _defaultName());
     _descCtrl = TextEditingController(
       text:
           init?.description ??
@@ -327,10 +326,68 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
               : init.vehicleStart)
         : VehicleStart.near;
     _boat = init?.boatChallenge?.enabled == true;
+    _nameCtrl.addListener(_refresh);
+    _descCtrl.addListener(_refresh);
   }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  /// Tên mặc định chưa trùng màn nào: "Nhịp Cầu Sáng Tạo", rồi "… 2", "… 3".
+  String _defaultName() {
+    final taken = {for (final l in widget.game.customLevels) l.name};
+    const base = 'Màn Tự Tạo: Nhịp Cầu Sáng Tạo';
+    if (!taken.contains(base)) return base;
+    for (var n = 2; ; n++) {
+      if (!taken.contains('$base $n')) return '$base $n';
+    }
+  }
+
+  /// Tên đã có (màn tự tạo khác + màn có sẵn) để chặn trùng.
+  Iterable<String> get _takenNames => [
+    for (final l in widget.game.customLevels)
+      if (l.id != _initial?.id) l.name,
+    for (final l in Levels.all) l.name,
+  ];
+
+  String? get _nameError =>
+      InputRules.levelName(_nameCtrl.text, taken: _takenNames);
+
+  String? get _descError => InputRules.levelDescription(_descCtrl.text);
+
+  Anchor? get _startPoint => _draft.anchors.where((a) => a.isStart).firstOrNull;
+  Anchor? get _endPoint => _draft.anchors.where((a) => a.isEnd).firstOrNull;
+
+  /// Mọi lỗi nhập hiện tại, theo thứ tự hiển thị (rỗng = lưu được).
+  List<InputIssue> get _issues => [
+    if (InputRules.customLevelCount(
+          widget.game.customLevels.length,
+          isNew: _initial == null,
+        )
+        case final e?)
+      InputIssue('count', e),
+    if (_nameError case final e?) InputIssue('name', e),
+    if (_descError case final e?) InputIssue('description', e),
+    if (InputRules.budget(_budget) case final e?) InputIssue('budget', e),
+    if (InputRules.grid(_width, _height) case final e?) InputIssue('grid', e),
+    if (InputRules.endpoints(
+          _startPoint,
+          _endPoint,
+          width: _width,
+          height: _height,
+        )
+        case final e?)
+      InputIssue('endpoints', e),
+    if (InputRules.groundAnchors(_draft.anchors) case final e?)
+      InputIssue('anchors', e),
+    if (InputRules.vehicle(_vehicle) case final e?) InputIssue('vehicle', e),
+  ];
 
   @override
   void dispose() {
+    _nameCtrl.removeListener(_refresh);
+    _descCtrl.removeListener(_refresh);
     _nameCtrl.dispose();
     _descCtrl.dispose();
     _configurationScroll.dispose();
@@ -346,18 +403,19 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
   }
 
   void _save() {
-    final start = _draft.anchors.where((a) => a.isStart).firstOrNull;
-    final end = _draft.anchors.where((a) => a.isEnd).firstOrNull;
-    if (start == null || end == null) {
-      setState(() => _error = 'Đặt đủ điểm A và B.');
+    final issues = _issues;
+    if (issues.isNotEmpty) {
+      setState(() {
+        _error = issues.first.message;
+        if (issues.first.field == 'name' || issues.first.field == 'description') {
+          _section = 0;
+        }
+      });
       widget.game.sfx.error();
       return;
     }
-    if (start.x >= end.x) {
-      setState(() => _error = 'Đặt B bên phải A.');
-      widget.game.sfx.error();
-      return;
-    }
+    final start = _startPoint!;
+    final end = _endPoint!;
     final water = Obstacle(
       id: 'custom_water',
       x: 0.5,
@@ -367,14 +425,12 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
       label: 'Lòng sông sâu',
       type: 'water',
     );
-    final name = _nameCtrl.text.trim().isEmpty
-        ? 'Màn Chơi Tự Tạo'
-        : _nameCtrl.text.trim();
-    final desc = _descCtrl.text.trim().isEmpty
+    final name = InputRules.normalize(_nameCtrl.text);
+    final desc = InputRules.normalize(_descCtrl.text).isEmpty
         ? 'Màn chơi tự thiết kế.'
-        : _descCtrl.text.trim();
+        : InputRules.normalize(_descCtrl.text);
 
-    widget.game.saveCustom(
+    final rejected = widget.game.saveCustom(
       Level(
         id: _initial?.id ?? (DateTime.now().millisecondsSinceEpoch ~/ 1000),
         name: name,
@@ -414,6 +470,10 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
         isCustom: true,
       ),
     );
+    // Lớp lưu trữ kiểm lại; nếu từ chối thì hiện lý do ngay trong trình chỉnh.
+    if (rejected.isNotEmpty && mounted) {
+      setState(() => _error = rejected.first.message);
+    }
   }
 
   @override
@@ -472,12 +532,20 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
               ),
             ]
           : [
-              _PaperField(label: 'Tên màn', controller: _nameCtrl),
+              PaperTextField(
+                label: 'Tên màn',
+                controller: _nameCtrl,
+                error: _nameError,
+                maxChars: InputRules.nameMax,
+                hint: 'Chữ, số và dấu câu thường, ${InputRules.nameMin}-${InputRules.nameMax} ký tự.',
+              ),
               const SizedBox(height: 8),
-              _PaperField(
+              PaperTextField(
                 label: 'Mô tả',
                 controller: _descCtrl,
                 singleLine: false,
+                error: _descError,
+                maxChars: InputRules.descriptionMax,
               ),
               const SizedBox(height: 8),
               const Eyebrow('Khung cảnh'),
@@ -516,10 +584,18 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
                 ],
               ),
               WoodSlider(
-                value: (_budget - 300.0) / 4200.0,
+                value: (_budget - InputRules.budgetMin) /
+                    (InputRules.budgetMax - InputRules.budgetMin),
                 onChange: (v) {
                   setState(() {
-                    _budget = ((300.0 + v * 4200.0) / 50.0).round() * 50;
+                    _budget =
+                        ((InputRules.budgetMin +
+                                    v *
+                                        (InputRules.budgetMax -
+                                            InputRules.budgetMin)) /
+                                InputRules.budgetStep)
+                            .round() *
+                        InputRules.budgetStep;
                   });
                 },
                 label: 'Ngân sách',
@@ -529,20 +605,28 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
               _StepperRow(
                 label: 'Chiều rộng: $_width cột',
                 onLess: () {
-                  if (_width > 5) _resize(_width - 1, _height);
+                  if (_width > InputRules.gridWidthMin) {
+                    _resize(_width - 1, _height);
+                  }
                 },
                 onMore: () {
-                  if (_width < 12) _resize(_width + 1, _height);
+                  if (_width < InputRules.gridWidthMax) {
+                    _resize(_width + 1, _height);
+                  }
                 },
               ),
               const SizedBox(height: 6),
               _StepperRow(
                 label: 'Chiều cao: $_height tầng',
                 onLess: () {
-                  if (_height > 5) _resize(_width, _height - 1);
+                  if (_height > InputRules.gridHeightMin) {
+                    _resize(_width, _height - 1);
+                  }
                 },
                 onMore: () {
-                  if (_height < 7) _resize(_width, _height + 1);
+                  if (_height < InputRules.gridHeightMax) {
+                    _resize(_width, _height + 1);
+                  }
                 },
               ),
               const SizedBox(height: 8),
@@ -641,11 +725,12 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
                         ],
                       ),
               ),
-              if (_error.isNotEmpty)
+              if (_issues.isNotEmpty || _error.isNotEmpty)
                 Padding(
+                  key: const ValueKey<String>('editor-error'),
                   padding: const EdgeInsets.only(top: 4),
                   child: WesternLabel(
-                    _error,
+                    _issues.isNotEmpty ? _issues.first.message : _error,
                     color: kDanger,
                     size: 13,
                     bold: true,
@@ -685,7 +770,9 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
                   const SizedBox(width: 6),
                   WesternChip(
                     text: 'Lưu & chơi',
+                    enabled: _issues.isEmpty,
                     onClick: _save,
+                    onDisabledTap: _save,
                     icon: WesternIconId.playArrow,
                     fill: kActionGold,
                     textSize: 14,
@@ -696,70 +783,6 @@ class _LevelEditorSheetState extends State<LevelEditorSheet> {
           );
         },
       ),
-    );
-  }
-}
-
-class _PaperField extends StatefulWidget {
-  const _PaperField({
-    required this.label,
-    required this.controller,
-    this.singleLine = true,
-  });
-
-  final String label;
-  final TextEditingController controller;
-  final bool singleLine;
-
-  @override
-  State<_PaperField> createState() => _PaperFieldState();
-}
-
-class _PaperFieldState extends State<_PaperField> {
-  final FocusNode _focusNode = FocusNode();
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Eyebrow(widget.label),
-        const SizedBox(height: 4),
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _focusNode.requestFocus,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            decoration: BoxDecoration(
-              color: kRaised,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: kRule),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: EditableText(
-              controller: widget.controller,
-              focusNode: _focusNode,
-              minLines: widget.singleLine ? 1 : 2,
-              maxLines: widget.singleLine ? 1 : 2,
-              cursorColor: kLeather,
-              backgroundCursorColor: kRule,
-              style: const TextStyle(
-                color: kInk,
-                fontFamily: 'RokkittBody',
-                fontSize: 14,
-                height: 19 / 14,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

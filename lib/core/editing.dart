@@ -169,6 +169,34 @@ class EditOps {
 
   static const double _same = 0.05;
 
+  /// Chỉ cho đặt đầu thanh trên giao điểm lưới và neo/khớp có sẵn: bắt dính
+  /// luôn kéo về nút gần nhất (không có điểm tự do giữa hai nút). Đặt false để
+  /// quay lại kiểu bắt dính tự do (trung điểm, góc tròn, thẳng hàng...).
+  static bool gridOnly = true;
+
+  /// Nút lưới gần (x,y) nhất: lưới 0,5 ô và các điểm nội suy trên mặt đường.
+  static (double, double) nearestNode(Level level, double x, double y) {
+    const s = Lattice.step;
+    var bx = (x / s).round() * s;
+    var by = (y / s).round() * s;
+    var bd = hypot2d(bx - x, by - y);
+    final deck = Lattice.deck(level);
+    if (deck != null) {
+      final (a, b) = deck;
+      if (b.x - a.x > 1e-6 && (b.y - a.y).abs() > 1e-6) {
+        final gx = ((x / s).round() * s).clamp(a.x, b.x).toDouble();
+        final gy = _round2(a.y + (b.y - a.y) * (gx - a.x) / (b.x - a.x));
+        final d = hypot2d(gx - x, gy - y);
+        if (d < bd) {
+          bx = gx;
+          by = gy;
+          bd = d;
+        }
+      }
+    }
+    return (bx, by);
+  }
+
   // ------------------------------------------------------------------
   // Bắt dính
   // ------------------------------------------------------------------
@@ -291,7 +319,7 @@ class EditOps {
 
     // 2. Trung điểm và giao điểm của các thanh gần con trỏ.
     final near = <(Beam, Anchor, Anchor)>[];
-    for (final b in beams) {
+    for (final b in gridOnly ? const <Beam>[] : beams) {
       final a = byId[b.fromId];
       final c = byId[b.toId];
       if (a == null || c == null) continue;
@@ -329,7 +357,7 @@ class EditOps {
     }
 
     // 3. Góc / độ dài tròn so với điểm gốc.
-    if (angles && from != null) {
+    if (angles && from != null && !gridOnly) {
       final dx = x - from.x;
       final dy = y - from.y;
       final len = hypot2d(dx, dy);
@@ -409,8 +437,18 @@ class EditOps {
       }
     }
 
+    // 4a. Chỉ-lưới: nút lưới gần nhất luôn là đích (không có điểm giữa hai nút).
+    if (gridOnly) {
+      final (gx, gy) = nearestNode(level, x, y);
+      final d = hypot2d(gx - x, gy - y);
+      if (d <= math.max(radius, 0.4)) {
+        // Hơi yếu hơn khớp/neo có sẵn cùng khoảng cách để ưu tiên chúng.
+        consider(gx, gy, d / math.max(radius, 0.4) * 0.9 + 0.02, SnapKind.grid);
+      }
+    }
+
     // 4. Điểm lưới 0,5 ô (hút yếu để vẫn còn chỗ đặt tự do).
-    if (grid) {
+    if (grid && !gridOnly) {
       const s = Lattice.step;
       final gx = (x / s).round() * s;
       final gy = (y / s).round() * s;
@@ -422,8 +460,16 @@ class EditOps {
       }
     }
 
+    // Chỉ-lưới: không có điểm nào trong tầm thì ghim vào nút lưới gần nhất
+    // (nút ngoài vùng xây sẽ bị từ chối ở bước kiểm tra, không đặt lệch lưới).
+    if (gridOnly && bestKind == SnapKind.free) {
+      final (gx, gy) = nearestNode(level, x, y);
+      bx = gx;
+      by = gy;
+    }
+
     // 5. Thẳng hàng / trục đối xứng (chỉ khi chưa có gì tốt hơn).
-    if (bestKind == SnapKind.free) {
+    if (!gridOnly && bestKind == SnapKind.free) {
       var px = tidy(x);
       var py = tidy(y);
       var aligned = false;

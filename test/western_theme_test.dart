@@ -1,3 +1,6 @@
+@Tags(['widget'])
+library;
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -14,6 +17,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xuong_cau_flutter/scene/river_map.dart';
 import 'package:xuong_cau_flutter/ui/theme/western_theme.dart';
+import 'support/test_env.dart';
 
 Future<void> _snap(
   WidgetTester tester,
@@ -26,7 +30,7 @@ Future<void> _snap(
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await boundary.toImage(pixelRatio: pixelRatio);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    final dir = Directory('docs/previews')..createSync(recursive: true);
+    final dir = previewDir();
     File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
     image.dispose();
   });

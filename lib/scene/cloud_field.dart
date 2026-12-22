@@ -248,6 +248,7 @@ class CloudField {
 
   int _count(SceneQuality q, LightRig rig) {
     final base = switch (q) {
+      SceneQuality.veryLow => 0.18,
       SceneQuality.low => 0.33,
       SceneQuality.medium => 0.6,
       SceneQuality.high => 1.0,

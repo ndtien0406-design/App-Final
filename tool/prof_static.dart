@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_print
 import 'package:xuong_cau_flutter/core/api.dart';
 import '../test/support/core_probe.dart';
 

@@ -384,10 +384,14 @@ class _CueBank {
 }
 
 class SfxService {
-  SfxService({AudioChannelFactory? channelFactory, int Function()? clock})
-    : _custom = channelFactory != null,
-      _factory = channelFactory ?? _defaultChannel,
-      _clock = clock ?? _wallClock {
+  SfxService({
+    AudioChannelFactory? channelFactory,
+    int Function()? clock,
+    Timer Function(Duration, void Function())? timerFactory,
+  }) : _custom = channelFactory != null,
+       _factory = channelFactory ?? _defaultChannel,
+       _clock = clock ?? _wallClock,
+       _timer = timerFactory ?? Timer.new {
     AudioService.sfx = this;
   }
 
@@ -411,6 +415,7 @@ class SfxService {
   final bool _custom;
   final AudioChannelFactory _factory;
   final int Function() _clock;
+  final Timer Function(Duration, void Function()) _timer;
   // One-shot players are created lazily (a few warm ones at init, the rest
   // only when sounds overlap) and capped by the performance tier.
   static const int _warmPlayers = 3;
@@ -470,7 +475,7 @@ class SfxService {
   final _Limit _pluckLim = _Limit(3, 0);
   final _Limit _hammerLim = _Limit(1, 0);
   final _Limit _hawkLim = _Limit(1, 0);
-  final _Limit _thunderLim = _Limit(2, 300);
+  final _Limit _thunderLim = _Limit(1, 0);
   final _Limit _gustLim = _Limit(1, 0);
 
   // Continuous loop players for engine + wheels + hydraulic piston.
@@ -957,7 +962,7 @@ class SfxService {
     final s = _strainSmooth;
     final gap = (1700 - 1400 * math.pow(s, 0.8)).clamp(260.0, 1700.0);
     _nextCreak = now + (gap * (0.7 + _random.nextDouble() * 0.6)).round();
-    final gain = (0.30 + 0.65 * math.pow(s, 1.2)).clamp(0.0, 1.0).toDouble();
+    final gain = (0.55 + 0.45 * math.pow(s, 1.1)).clamp(0.0, 1.0).toDouble();
     final rate = 0.92 + s * 0.12;
     final mat = _strainMaterial;
     final roll = _random.nextDouble();
@@ -1144,43 +1149,73 @@ class SfxService {
   }
 
   Timer? _thunderTimer;
+  int _thunderNextOk = 0; // earliest accepted call (ms, service clock)
+  int _thunderLastVariant = -1;
 
-  /// Thunder for a lightning flash. [distance] 0 (overhead: sharp crack, no
-  /// delay) … 1 (far: long low rumble, delayed up to ~2.2 s). [intensity] 0..1.
+  /// Shortest / longest quiet time between two thunders (random in between).
+  static const int thunderMinGapMs = 8000;
+  static const int thunderMaxGapMs = 15000;
+
+  /// Thunder spacing: after each rumble the next call is accepted at the
+  /// earliest [thunderMinGapMs]…[thunderMaxGapMs] later (and never before the
+  /// previous rumble has ended + 1.5 s), so two thunders can never overlap or
+  /// flicker. Lightning flashes inside that window stay silent.
+  bool get thunderReady => _now >= _thunderNextOk && _thunderTimer == null;
+
+  /// Thunder for a lightning flash. [distance] 0 (overhead: sharp crack,
+  /// almost no delay) … 1 (far: long low rumble, delayed up to ~3.3 s).
+  /// [intensity] 0..1. Variants: near 1-2, mid 3-4, far 5-6.
   void thunder({double distance = 0.35, double intensity = 1.0}) {
     if (!_canPlay(ambient: true)) return;
     final music = _music;
     final base = music != null ? music.ambienceVolume : volume;
     if (base <= 0.0) return;
-    final d = distance.clamp(0.0, 1.0);
-    final k = intensity.clamp(0.0, 1.0);
+    final start = _now;
+    if (!thunderReady) return;
+    final d = distance.isNaN ? 0.35 : distance.clamp(0.0, 1.0);
+    final k = intensity.isNaN ? 1.0 : intensity.clamp(0.0, 1.0);
+    _thunderNextOk =
+        start +
+        thunderMinGapMs +
+        _random.nextInt(thunderMaxGapMs - thunderMinGapMs + 1);
+
     void fire() {
+      _thunderTimer = null;
       if (_released || _paused) return;
-      // 0 = close crack, 1 = mid, 2/3 = far rumbles.
-      final variant = math.min(3, (d * 4).floor());
-      final gain = ((0.30 + 0.35 * k) * (1.0 - 0.4 * d) * base).clamp(0.0, 1.0);
-      _shot(
+      final n = _banks['thunder']?.files.length ?? 0;
+      if (n == 0) return;
+      // near → 0,1   mid → 2,3   far → 4,5 (clamped to the files present)
+      final lo = d < 0.3 ? 0 : (d < 0.65 ? 2 : 4);
+      var variant = math.min(n - 1, lo + _random.nextInt(2));
+      if (variant == _thunderLastVariant && n > 1) {
+        variant = math.min(n - 1, lo + (variant - lo + 1) % 2);
+      }
+      _thunderLastVariant = variant;
+      final gain = ((0.70 + 0.30 * k) * (1.0 - 0.30 * d) * base).clamp(
+        0.0,
+        1.0,
+      );
+      final ms = _banks['thunder']!.ms[variant];
+      final ok = _shot(
         'thunder',
         _thunderLim,
         gain,
         variant: variant,
-        rate: 1.0 - 0.08 * d,
-        rateJitter: 0.04,
+        rate: 1.0 - 0.05 * d,
+        rateJitter: 0.02,
         volJitter: 0.05,
         ambient: true,
         priority: 3,
-        duck: 0.55,
-        duckMs: 2600,
+        duck: 0.5,
+        duckMs: 3000,
       );
+      if (ok) {
+        _thunderNextOk = math.max(_thunderNextOk, _now + ms + 1500);
+      }
     }
 
-    final delayMs = (d * 2200).round();
-    if (delayMs < 40) {
-      fire();
-    } else {
-      _thunderTimer?.cancel();
-      _thunderTimer = Timer(Duration(milliseconds: delayMs), fire);
-    }
+    final delayMs = (120 + d * 3200).round();
+    _thunderTimer = _timer(Duration(milliseconds: delayMs), fire);
   }
 
   // ---- vehicle loops ------------------------------------------------------------
@@ -1287,6 +1322,7 @@ class SfxService {
     double pistonSpeed,
   ) async {
     try {
+      _music?.setVehicle(moving ? 1.0 : (running ? 0.4 : 0.0));
       if (running && vehicle != null && volume > 0.01) {
         final asset = switch (vehicle.type) {
           VehicleType.sports => 'sfx/eng_sports.wav',
@@ -1303,7 +1339,7 @@ class SfxService {
         }
         final engine = _engine!;
         final vol =
-            ((moving ? 0.42 * (0.6 + 0.4 * math.min(1.0, s / 3.0)) : 0.18) *
+            ((moving ? 0.90 * (0.6 + 0.4 * math.min(1.0, s / 3.0)) : 0.26) *
                     volume)
                 .clamp(0.0, 1.0);
         await _setLoopVolume(
@@ -1330,7 +1366,7 @@ class SfxService {
           created = true;
         }
         final roll = _roll!;
-        final w = ((0.30 + 0.55 * math.min(1.0, s / 3.0)) * volume).clamp(
+        final w = ((0.55 + 0.50 * math.min(1.0, s / 3.0)) * volume).clamp(
           0.0,
           1.0,
         );
@@ -1381,6 +1417,7 @@ class SfxService {
     _strainSmooth = 0;
     _nextCreak = 0;
     _music?.setTension(0);
+    _music?.setVehicle(0);
     _engine?.stop();
     _roll?.stop();
     _piston?.stop();
@@ -1389,6 +1426,7 @@ class SfxService {
   void pause() {
     _paused = true;
     _thunderTimer?.cancel();
+    _thunderTimer = null;
     stopLoops();
   }
 
@@ -1400,6 +1438,7 @@ class SfxService {
     if (_released) return;
     _released = true;
     _thunderTimer?.cancel();
+    _thunderTimer = null;
     stopLoops();
     _disposePool();
     final e = _engine, r = _roll, p = _piston;
@@ -1443,6 +1482,53 @@ class _Voice {
   int failedAt = -1000000;
 }
 
+/// One row of the weather mix table ([MusicService.mixDay] …).
+class WeatherMix {
+  const WeatherMix({
+    this.bed = 0,
+    this.windLow = 0,
+    this.windHigh = 0,
+    this.night = 0,
+    this.birds = 0,
+    this.rain = 0,
+    this.rainHeavy = 0,
+    this.stream = 0,
+    required this.musicBuild,
+    required this.musicRun,
+    required this.layers,
+    required this.runLayers,
+    this.waterOnly = false,
+  });
+
+  final double bed, windLow, windHigh, night, birds, rain, rainHeavy, stream;
+  final double musicBuild, musicRun;
+  final int layers, runLayers;
+
+  /// The stream layer only sounds near water (biome / level `water`), so the
+  /// rain rows stay at "rain + soft wind" elsewhere.
+  final bool waterOnly;
+
+  /// Blend of two rows (dusk / dawn): levels interpolate, budgets follow [t].
+  static WeatherMix lerp(WeatherMix a, WeatherMix b, double t) {
+    double m(double x, double y) => x + (y - x) * t;
+    return WeatherMix(
+      bed: m(a.bed, b.bed),
+      windLow: m(a.windLow, b.windLow),
+      windHigh: m(a.windHigh, b.windHigh),
+      night: m(a.night, b.night),
+      birds: m(a.birds, b.birds),
+      rain: m(a.rain, b.rain),
+      rainHeavy: m(a.rainHeavy, b.rainHeavy),
+      stream: m(a.stream, b.stream),
+      musicBuild: m(a.musicBuild, b.musicBuild),
+      musicRun: m(a.musicRun, b.musicRun),
+      layers: t >= 0.5 ? b.layers : a.layers,
+      runLayers: t >= 0.5 ? b.runLayers : a.runLayers,
+      waterOnly: t >= 0.5 ? b.waterOnly : a.waterOnly,
+    );
+  }
+}
+
 class MusicService {
   MusicService(
     this._sfx, {
@@ -1454,14 +1540,63 @@ class MusicService {
     AudioService.music = this;
     _voices = {
       for (final e in _trackAssets.entries)
-        e.key: _Voice('track:${e.key}', e.value, _Bus.music, 1800),
+        e.key: _Voice('track:${e.key}', e.value, _Bus.music, musicFadeMs),
       for (final e in _layerAssets.entries)
-        e.key: _Voice('layer:${e.key}', e.value, _Bus.ambience, 2600),
+        e.key: _Voice('layer:${e.key}', e.value, _Bus.ambience, ambienceFadeMs),
     };
   }
 
   static const double _musicBase = 0.55;
   static const double _ambienceBase = 1.0;
+
+  /// Time a layer needs to fade in / out (weather changes, WeatherCycle).
+  static const double ambienceFadeMs = 3500;
+  static const double musicFadeMs = 1800;
+
+  /// The music bus eases towards the weather's music level over this time.
+  static const double _musicScaleMs = 2500;
+
+  /// Depth of the music-ducking that is also applied to the ambience bus
+  /// (thunder, important sfx, results): ambience = 1 - (1 - duck) * depth.
+  static const double _ambienceDuckDepth = 0.45;
+
+  /// How much a moving vehicle lowers the ambience / music buses so that the
+  /// engine, wheels and bridge creaks stay clearly on top of rain and wind.
+  static const double _vehicleAmbienceTrim = 0.38;
+  static const double _vehicleMusicTrim = 0.20;
+  static const double _fireLevel = 0.85;
+  static const double _menuAmbienceScale = 0.7;
+  static const int _menuLayers = 2;
+
+  // ---- THE MIX TABLE ---------------------------------------------------
+  // Every per-weather level lives here (see docs/audio-mix.md). Layer values
+  // are player gains (0..1, before the master music volume and the buses'
+  // ducking) at full effect; [layers] / [runLayers] are the most layers that
+  // may sound at once while building / test-running (the highest priority
+  // layers win: fire, rain, wind-high, bed, night, birds, wind-low, stream).
+  // musicBuild / musicRun scale the music bus.
+  static const WeatherMix mixDay = WeatherMix(
+    bed: 0.55, windLow: 0.42, windHigh: 0.25, birds: 0.80, stream: 0.50,
+    musicBuild: 1.0, musicRun: 1.0, layers: 4, runLayers: 3, //
+  );
+  static const WeatherMix mixNight = WeatherMix(
+    bed: 0.45, windLow: 0.40, night: 0.60, stream: 0.45,
+    musicBuild: 0.80, musicRun: 0.90, layers: 4, runLayers: 3, //
+  );
+  static const WeatherMix mixRain = WeatherMix(
+    rain: 0.65, windLow: 0.50, stream: 0.30, waterOnly: true,
+    musicBuild: 0.50, musicRun: 0.70, layers: 3, runLayers: 2, //
+  );
+  static const WeatherMix mixStorm = WeatherMix(
+    rainHeavy: 0.58, windHigh: 0.62, stream: 0.30, waterOnly: true,
+    musicBuild: 0.12, musicRun: 0.30, layers: 3, runLayers: 2, //
+  );
+
+  /// Layer priority when the budget is exceeded (first = kept first).
+  static const List<String> _layerPriority = [
+    'fire', 'rainHeavy', 'rain', 'windHigh', 'bed', 'night', 'birds',
+    'windLow', 'stream', //
+  ];
 
   /// Live (created, maybe paused) players per bus; music can never be starved
   /// by ambience layers. Total cap = [maxLiveVoices].
@@ -1484,6 +1619,7 @@ class MusicService {
     'night': 'music/amb_night.ogg',
     'birds': 'music/amb_birds.ogg',
     'rain': 'music/amb_rain.ogg',
+    'rainHeavy': 'music/amb_rain_heavy.ogg',
     'stream': 'music/amb_stream.ogg',
     'fire': 'music/amb_fire.ogg',
   };
@@ -1516,6 +1652,12 @@ class MusicService {
   double _fire = 0;
   double _tension = 0;
   bool autoThunder = false;
+
+  // Weather music level and moving-vehicle trim (both eased in [step]).
+  double _musicScaleNow = 1.0;
+  double _musicScaleTarget = 1.0;
+  double _vehNow = 0.0;
+  double _vehTarget = 0.0;
 
   double _duckNow = 1.0;
   double _duckTarget = 1.0;
@@ -1756,6 +1898,19 @@ class MusicService {
 
   _Voice get _tensionVoice => _voices['tension']!;
 
+  /// A vehicle is driving (0 = none … 1 = moving): the ambience and music
+  /// buses give way a little so engine, wheels and creaks stay on top.
+  /// Called by [SfxService] from its loop sync.
+  void setVehicle(double activity) {
+    if (_released) return;
+    final q = (activity.isNaN ? 0.0 : activity.clamp(0.0, 1.0) * 10)
+            .roundToDouble() /
+        10;
+    if ((q - _vehTarget).abs() < 1e-9) return;
+    _vehTarget = q;
+    _wake();
+  }
+
   // ---- target computation ----
 
   static double _smooth(double a, double b, double x) {
@@ -1793,11 +1948,28 @@ class MusicService {
     var g = 1.0;
     if (s == MusicScene.lose) g = 0.6;
     if (s == MusicScene.win) g = 0.9;
-    if (s == MusicScene.build || s == MusicScene.play) {
-      if (_dayFactor < 0.3) g *= 0.8; // quieter at night
-    }
     return g;
   }
+
+  /// The mix-table row in effect (clear weather blends night ↔ day by hour).
+  WeatherMix get _mix => switch (_weather) {
+    AmbienceWeather.rain => mixRain,
+    AmbienceWeather.storm => mixStorm,
+    _ => WeatherMix.lerp(mixNight, mixDay, _dayFactor),
+  };
+
+  /// Music bus level of the weather for the current scene.
+  double _musicScaleFor(MusicScene scene) => switch (scene) {
+    MusicScene.build || MusicScene.play => _mix.musicBuild,
+    MusicScene.run => _mix.musicRun,
+    _ => 1.0, // menu, win, lose: always the full theme
+  };
+
+  int get _tierLayerCap => switch (_tier) {
+    AudioPerformanceTier.low => 2,
+    AudioPerformanceTier.medium => 3,
+    AudioPerformanceTier.high => 4,
+  };
 
   void _recomputeTargets() {
     _targetsDirty = false;
@@ -1811,15 +1983,17 @@ class MusicService {
         ? _smooth(0.45, 0.95, _tension) * 0.85
         : 0.0;
 
+    _musicScaleTarget = _musicScaleFor(scene);
+    // Nothing of the music is audible yet: start at the weather's level.
+    if (_trackAssets.keys.every((k) => _voices[k]!.gain == 0)) {
+      _musicScaleNow = _musicScaleTarget;
+    }
     final inMenu = scene == MusicScene.menu;
-    final scale = scene == MusicScene.none ? 0.0 : (inMenu ? 0.7 : 1.0);
-    final day = _dayFactor;
-    final rainF = switch (_weather) {
-      AmbienceWeather.rain => 0.6,
-      AmbienceWeather.storm => 1.0,
-      _ => 0.0,
-    };
-    final storm = _weather == AmbienceWeather.storm ? 1.0 : 0.0;
+    final scale = scene == MusicScene.none
+        ? 0.0
+        : (inMenu ? _menuAmbienceScale : 1.0);
+    final mix = _mix;
+    final storm = _weather == AmbienceWeather.storm;
     final alpine = _biome == AmbienceBiome.alpine;
     final river = _biome == AmbienceBiome.river;
     final waterBase =
@@ -1830,38 +2004,49 @@ class MusicService {
           AmbienceBiome.sunset => 0.28,
           AmbienceBiome.desert => 0.3,
         };
-    final windEff = (_wind + 0.35 * storm + (alpine ? 0.15 : 0.0)).clamp(
+    final windEff = (_wind + (storm ? 0.3 : 0.0) + (alpine ? 0.15 : 0.0)).clamp(
       0.0,
       1.0,
     );
     final t = <String, double>{
-      'bed': (0.45 + 0.55 * day) * (1.0 - 0.55 * rainF) * (alpine ? 0.45 : 1.0),
-      'windLow': (0.28 + 0.5 * windEff) * (1.0 - 0.35 * storm),
-      'windHigh': _smooth(0.4, 1.0, windEff) * 0.85,
-      'night': (1.0 - day) * (1.0 - 0.9 * rainF) * (alpine ? 0.4 : 0.85),
+      'bed': mix.bed * (alpine ? 0.5 : 1.0),
+      'windLow': mix.windLow * (0.55 + 0.45 * windEff),
+      'windHigh': mix.windHigh * _smooth(0.35, 0.9, windEff),
+      'night': mix.night * (alpine ? 0.5 : 1.0),
       'birds':
-          day *
-          (1.0 - rainF) *
-          (alpine ? 0.35 : 0.7) *
-          (1.0 - 0.6 * _wind) *
-          (river ? 1.1 : 1.0),
-      'rain': rainF * 0.85 + 0.15 * storm,
-      'stream': (waterBase * (1.0 + 0.3 * rainF)).clamp(0.0, 1.0) * 0.8,
-      'fire': math.pow(_fire, 1.2).toDouble() * 0.9,
+          mix.birds * (alpine ? 0.5 : 1.0) * (1.0 - 0.6 * _wind) * (river ? 1.15 : 1.0),
+      'rain': mix.rain,
+      'rainHeavy': mix.rainHeavy,
+      'stream':
+          mix.stream *
+          (0.4 + 1.4 * waterBase).clamp(0.4, 1.5) *
+          (mix.waterOnly ? _smooth(0.45, 0.7, waterBase) : 1.0),
+      'fire': math.pow(_fire, 1.2).toDouble() * _fireLevel,
     };
-    final scaled = <String, double>{
-      for (final e in t.entries) e.key: (e.value * scale).clamp(0.0, 1.0),
-    };
-    // Weak devices: only the loudest layers may sound (the rest fade out and
-    // their players are freed), instead of letting every layer decode at once.
-    if (_tier != AudioPerformanceTier.high) {
-      final audible = scaled.entries.where((e) => e.value > 0.001).toList()
-        ..sort((a, b) => b.value.compareTo(a.value));
-      for (var i = _tier.ambienceVoices; i < audible.length; i++) {
-        scaled[audible[i].key] = 0.0;
+    // Layer budget: the highest-priority layers win, the rest fade out and
+    // their players are freed. Weak devices get fewer layers still.
+    final inRun = scene == MusicScene.run;
+    var budget = inRun ? mix.runLayers : mix.layers;
+    if (inMenu) budget = math.min(budget, _menuLayers);
+    budget = math.min(budget, _tierLayerCap);
+    final out = <String, double>{};
+    for (final id in _layerPriority) {
+      var v = (t[id]! * scale).clamp(0.0, 1.0);
+      if (v > 0.001) {
+        if (budget > 0) {
+          budget--;
+        } else {
+          v = 0.0;
+        }
+      } else {
+        v = 0.0;
       }
+      // Ignore tiny drifts of a sounding layer (no micro-crossfades).
+      final cur = _voices[id]!.target;
+      if (v > 0 && cur > 0 && (v - cur).abs() < 0.02) v = cur;
+      out[id] = v;
     }
-    for (final e in scaled.entries) {
+    for (final e in out.entries) {
       _voices[e.key]!.target = e.value;
     }
   }
@@ -1910,11 +2095,29 @@ class MusicService {
     }
     if (_t < _duckUntil || _duckTarget < _rest) moving = true;
 
+    // Weather music level and vehicle trim glide (no zipper noise).
+    if (_musicScaleNow != _musicScaleTarget) {
+      moving = true;
+      final d = dtMs / _musicScaleMs;
+      _musicScaleNow = _musicScaleNow < _musicScaleTarget
+          ? math.min(_musicScaleTarget, _musicScaleNow + d)
+          : math.max(_musicScaleTarget, _musicScaleNow - d);
+    }
+    if (_vehNow != _vehTarget) {
+      moving = true;
+      _vehNow += (_vehTarget - _vehNow) * (dtMs / (dtMs + 700.0));
+      if ((_vehNow - _vehTarget).abs() < 0.01) _vehNow = _vehTarget;
+    }
+
     final play = _shouldPlay;
     for (final v in _all) {
       if (v.gain != v.target) {
         moving = true;
-        final s = dtMs / v.fadeMs;
+        // Ambience layers fade in ambienceFadeMs whatever their level.
+        final ref = v.bus == _Bus.ambience
+            ? math.max(0.25, math.max(v.target, v.gain))
+            : 1.0;
+        final s = dtMs / v.fadeMs * ref;
         v.gain = v.gain < v.target
             ? math.min(v.target, v.gain + s)
             : math.max(v.target, v.gain - s);
@@ -1951,10 +2154,24 @@ class MusicService {
     if (!_shouldPlay) {
       vol = 0.0;
     } else if (v.bus == _Bus.music) {
-      vol = _volume * _musicBase * _duckNow * _curve(v.gain);
+      vol =
+          _volume *
+          _musicBase *
+          _duckNow *
+          _musicScaleNow *
+          (1.0 - _vehicleMusicTrim * _vehNow) *
+          _curve(v.gain);
     } else {
-      final ambDuck = _duckNow < 0.5 ? 0.5 : _duckNow;
-      vol = _volume * _ambienceBase * ambDuck * _curve(v.gain);
+      // Ambience follows the music duck (thunder, key sfx) more gently and
+      // gives way to a moving vehicle; linear amplitude (no level boost on
+      // quiet layers).
+      final ambDuck = math.max(0.5, 1.0 - (1.0 - _duckNow) * _ambienceDuckDepth);
+      vol =
+          _volume *
+          _ambienceBase *
+          ambDuck *
+          (1.0 - _vehicleAmbienceTrim * _vehNow) *
+          v.gain;
     }
     final c = vol.clamp(0.0, 1.0);
     if ((c - v.applied).abs() >= 0.004 || (c == 0 && v.applied != 0)) {
@@ -2118,6 +2335,38 @@ class MusicService {
 
   @visibleForTesting
   double voiceGain(String id) => _voices[id]?.gain ?? -1;
+
+  /// Ambience layers whose target level is above zero (the layer budget).
+  @visibleForTesting
+  List<String> get activeLayers => [
+    for (final e in _voices.entries)
+      if (e.value.bus == _Bus.ambience && e.value.target > 0.001) e.key,
+  ];
+
+  /// Current music-bus weather level and ambience duck / vehicle trim.
+  @visibleForTesting
+  double get musicScale => _musicScaleNow;
+
+  @visibleForTesting
+  double get ambienceDuck =>
+      math.max(0.5, 1.0 - (1.0 - _duckNow) * _ambienceDuckDepth);
+
+  @visibleForTesting
+  double get musicDuck => _duckNow;
+
+  @visibleForTesting
+  double get vehicleTrim => _vehNow;
+
+  /// True while the mixer ticker is running (it sleeps when nothing moves).
+  @visibleForTesting
+  bool get ticking => _ticker != null;
+
+  /// Layer ids that currently own a live player (duplicate-loop checks).
+  @visibleForTesting
+  List<String> get liveLayerAssets => [
+    for (final v in _all)
+      if (v.channel != null) v.asset,
+  ];
 
   @visibleForTesting
   double voiceTarget(String id) => _voices[id]?.target ?? -1;

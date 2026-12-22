@@ -1,6 +1,9 @@
 // Hiệu năng & bộ nhớ ở tầng GameViewModel: lịch sử hoàn tác gọn có giới hạn,
 // lưu nháp gộp nhịp (không mất dữ liệu), bộ nhớ đệm theo cầu, giải phóng khi
 // rời màn, phân tích điểm yếu chạy nền (isolate) có hủy/dùng tạm kết quả cũ.
+@Tags(['slow'])
+library;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

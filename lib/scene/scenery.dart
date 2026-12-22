@@ -700,6 +700,7 @@ class SceneryData {
     }
     // 3. plants
     final budget = switch (q) {
+      SceneQuality.veryLow => 3,
       SceneQuality.low => 8,
       SceneQuality.medium => 20,
       SceneQuality.high => _plants.length,
@@ -711,7 +712,7 @@ class SceneryData {
     }
 
     // 4. animals
-    if (q != SceneQuality.low || !flat) {
+    if (!q.isLow || !flat) {
       for (final a in _animals) {
         _drawAnimal(r, cam, a, clock, weather);
       }
@@ -724,7 +725,7 @@ class SceneryData {
 
     // 6. dust devil
     final d = _devil;
-    if (d != null && q != SceneQuality.low) {
+    if (d != null && !q.isLow) {
       _drawDevil(r, cam, d, clock, weather, wind);
     }
     r.shadowCaster = ShadowCaster.none;
@@ -990,7 +991,7 @@ class SceneryData {
     final dir = s.side < 0 ? 1.0 : -1.0;
     final chimX = s.x + dir * 1.55 * scale;
     final chimY = y + 2.42 * scale;
-    final puffs = q == SceneQuality.low ? 6 : 11;
+    final puffs = q.isLow ? 6 : 11;
     final rate = 0.2 + s.speed * 0.25;
     final wind = weather.wind;
     final tint = SceneStyle.blendArgb(
@@ -1025,7 +1026,7 @@ class SceneryData {
       );
     }
     // wheel steam while it moves
-    if (s.speed > 0.05 && q != SceneQuality.low) {
+    if (s.speed > 0.05 && !q.isLow) {
       for (var i = 0; i < 4; i++) {
         final u = ((t * 1.6 + i / 4) % 1.0);
         final a = ((1.0 - u) * 0.5 * s.speed * 255).round().clamp(0, 255);

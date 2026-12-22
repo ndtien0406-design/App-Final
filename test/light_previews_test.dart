@@ -1,6 +1,9 @@
 // Offline light previews and readability thresholds. Renders the real terrain
 // of a level (plus a plank deck) under different hours and weathers, writes
 // docs/previews/light2_*.png and checks that the build area stays readable.
+@Tags(['preview'])
+library;
+
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -13,6 +16,7 @@ import 'package:xuong_cau_flutter/scene/mesh_data.dart';
 import 'package:xuong_cau_flutter/scene/scene_style.dart';
 import 'package:xuong_cau_flutter/scene/terrain_gen.dart';
 import 'package:xuong_cau_flutter/scene/weather.dart';
+import 'support/test_env.dart';
 
 const _w = 400, _h = 240;
 
@@ -166,9 +170,9 @@ Future<List<_Frame>> _renderLevel(Level level, {bool save = true}) async {
       _h * (_looks.length / cols).ceil(),
     );
     final png = (await sheet.toByteData(format: ui.ImageByteFormat.png))!;
-    Directory('docs/previews').createSync(recursive: true);
+    final outDir = previewDir();
     File(
-      'docs/previews/light2_level${level.id}.png',
+      '${outDir.path}/light2_level${level.id}.png',
     ).writeAsBytesSync(png.buffer.asUint8List());
     sheet.dispose();
   }

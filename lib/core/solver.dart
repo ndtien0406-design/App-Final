@@ -11,6 +11,9 @@ const int _kReplayEvery = 20;
 const int _kMaxReplay = 450;
 const double kTimeLimit = 17.5;
 
+/// Khoảng cách tối thiểu (giây) giữa hai xe liên tiếp của một đoàn xe.
+const double kConvoyGap = 1.1;
+
 const double _kSpring = 92.0;
 const double _kDamper = 6.0;
 const double _kSag = kGravity / (2 * _kSpring);
@@ -46,8 +49,9 @@ class _Vehicle {
     required this.targetSpeed,
     required this.rear,
     required this.front,
-  }) : delay = math.max(0.0, spec.delaySeconds),
-       inertia =
+    required this.delay,
+    this.parkShift = 0.0,
+  }) : inertia =
            mass *
                (1.96 * wheelbase * wheelbase +
                    4 * chassisHeight * chassisHeight) /
@@ -66,6 +70,9 @@ class _Vehicle {
   final _Wheel rear;
   final _Wheel front;
   final double delay;
+
+  /// Dịch chỗ đỗ ở đích (đoàn xe: xe dẫn đầu đỗ xa nhất, không chồng lên nhau).
+  final double parkShift;
   final double inertia;
   final double bodyLift;
 
@@ -144,7 +151,7 @@ class Solver {
     }
     _waterY = minWater ?? (_level.gridHeight - 0.5);
     _boatZ = (_level.boatChallenge?.enabled == true) ? -1.0 : null;
-    _vehicles = [_buildVehicle()];
+    _vehicles = _buildConvoy();
     _roadMembers = [
       for (final m in _structure.members)
         if (m.isRoad) m,
@@ -456,8 +463,27 @@ class Solver {
     if (keep != pending.length) pending.length = keep;
   }
 
-  _Vehicle _buildVehicle() {
-    final sp = _level.testVehicle;
+  /// Đoàn xe của màn. Một xe: đúng như trước. Nhiều xe: xe nối đuôi nhau, mỗi xe
+  /// chạy sau xe trước ít nhất [kConvoyGap] giây (theo `delaySeconds` nếu lớn hơn)
+  /// và đoàn chỉ thắng khi cả đoàn tới đích.
+  List<_Vehicle> _buildConvoy() {
+    final specs = _level.convoy.length > 1
+        ? _level.convoy
+        : [_level.testVehicle];
+    final out = <_Vehicle>[];
+    var prevDelay = -kConvoyGap;
+    for (var i = 0; i < specs.length; i++) {
+      final base = math.max(0.0, specs[i].delaySeconds);
+      final delay = specs.length > 1
+          ? math.max(base, prevDelay + kConvoyGap)
+          : base;
+      prevDelay = delay;
+      out.add(_buildVehicle(specs[i], delay, (specs.length - 1 - i) * 1.15));
+    }
+    return out;
+  }
+
+  _Vehicle _buildVehicle(VehicleSpec sp, double delay, double parkShift) {
     final approach = _level.dirtApproach;
     final (wheelbase, height, radius) = switch (sp.type) {
       VehicleType.sports => (0.66, 0.24, 0.13),
@@ -494,6 +520,8 @@ class Solver {
       targetSpeed: speed,
       rear: rear,
       front: front,
+      delay: delay,
+      parkShift: parkShift,
     );
     v.angle = math.atan2(frontY - rearY, wheelbase);
     v.px = x;
@@ -594,7 +622,7 @@ class Solver {
         );
       }
       if (v.reached) {
-        final park = _end.x + v.wheelbase * 0.5 + 0.5;
+        final park = _end.x + v.wheelbase * 0.5 + 0.5 + v.parkShift;
         target = math.min(target, math.max(0.0, (park - v.px) * 2.0));
       }
 

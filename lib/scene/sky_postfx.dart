@@ -207,7 +207,7 @@ class SkyPainter {
       // Jagged range (snow-capped in the alpine biome) + a row of pines.
       final snow = biome == 'alpine';
       _peaks(canvas, w, horizonY, 0.52, 17, far, rig, snow: snow);
-      if (quality != SceneQuality.low) {
+      if (!quality.isLow) {
         _peaks(
           canvas,
           w,
@@ -230,7 +230,7 @@ class SkyPainter {
       );
     } else {
       _ridge(canvas, w, horizonY, 0.34, 11, far, 0.0, rig, mesa: false);
-      if (quality != SceneQuality.low) {
+      if (!quality.isLow) {
         _ridge(
           canvas,
           w,
@@ -510,6 +510,7 @@ class SkyPainter {
     double yaw,
   ) {
     final count = switch (quality) {
+      SceneQuality.veryLow => 16,
       SceneQuality.low => 40,
       SceneQuality.medium => 110,
       SceneQuality.high => 190,
@@ -661,7 +662,7 @@ class SkyPainter {
     );
 
     // God rays: thin wedges fanning out of the sun, strongest when low.
-    if (quality != SceneQuality.low && low > 0.15 && vis > 0.3) {
+    if (!quality.isLow && low > 0.15 && vis > 0.3) {
       final rays = quality == SceneQuality.high ? 14 : 8;
       final len = size.longestSide * 0.9;
       final rayPaint = ui.Paint()
@@ -729,7 +730,7 @@ class PostFx {
   }) {
     if (size.isEmpty) return;
     final rect = ui.Rect.fromLTWH(0, 0, size.width, size.height);
-    final low = quality == SceneQuality.low;
+    final low = quality.isLow;
     final high = quality == SceneQuality.high;
     final night = rig.starAlpha;
 

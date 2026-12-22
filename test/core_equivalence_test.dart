@@ -2,6 +2,9 @@
 // từ bản chưa tối ưu, test/golden/core_baseline.json) trong sai số 1e-9 trên
 // mọi lời giải mẫu: mô phỏng đầy đủ, ứng suất tĩnh, kiểm tra hợp lệ, địa hình,
 // chống chéo, đối xứng, thanh bị chôn.
+@Tags(['fast'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;

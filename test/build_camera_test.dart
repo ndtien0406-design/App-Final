@@ -1,4 +1,7 @@
 // Build-camera contract: zoom/pan controller + EditView project/unproject.
+@Tags(['fast'])
+library;
+
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -163,7 +166,7 @@ void main() {
     expect(math.min(cam.pitch, 1), closeTo(0.3, 1e-9));
   });
 
-  testWidgets('ViewAngleControl: presets and orbit knob drive the controller', (
+  testWidgets('ViewAngleControl: presets and orbit knob drive the controller', tags: 'widget', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 600);

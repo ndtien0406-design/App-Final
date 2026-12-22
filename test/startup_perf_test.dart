@@ -1,4 +1,7 @@
 // Startup, memory-trim and asset-budget checks (docs/performance-assets.md).
+@Tags(['slow'])
+library;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,6 +9,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xuong_cau_flutter/ui/theme/motion.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:xuong_cau_flutter/core/models.dart';
 import 'package:xuong_cau_flutter/data/audio_service.dart';
@@ -114,6 +118,8 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      // bootGame áp nhịp chuyển cảnh từ Store (Vừa = 1.0): trả về hệ số test.
+      addTearDown(() => Motion.slowdown.value = 0.01);
       final gate = Completer<void>();
       BootResult? seen;
       late BootResult real;
@@ -135,7 +141,14 @@ void main() {
         const Duration(milliseconds: 300),
       ));
       await tester.pump();
+      // Màn khởi động mờ dần sang app (Motion.splashFade) rồi mới gỡ: không
+      // chớp tắt. (bootGame đặt Motion.slowdown theo Store = 1.0 nên là thời
+      // lượng thật.)
       await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('boot_splash')), findsOneWidget);
+      await tester.pump(Motion.scaled(Motion.splashFade) * 0.5);
+      expect(find.byKey(const ValueKey('boot_splash')), findsOneWidget);
+      await tester.pump(Motion.scaled(Motion.splashFade));
       expect(find.byKey(const ValueKey('boot_splash')), findsNothing);
       expect(seen, same(real));
       expect(StartupTrace.msOf('splash'), isNotNull);

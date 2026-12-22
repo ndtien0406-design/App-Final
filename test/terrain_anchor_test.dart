@@ -1,5 +1,8 @@
 // Neo tự do vào mặt đất đá và chặn xây xuyên vào đất: địa hình, luật đặt,
 // phí vít, giới hạn số neo, đối xứng, chạy thử, các lời giải mẫu màn 1–12.
+@Tags(['fast'])
+library;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -265,7 +268,7 @@ void main() {
       expect(wr.isGround, isTrue);
     });
 
-    testWidgets('VM: nối từ mặt vách, hút điểm vào bề mặt, hoàn tác', (
+    testWidgets('VM: nối từ mặt vách, hút điểm vào bề mặt, hoàn tác', tags: 'widget', (
       tester,
     ) async {
       final game = await _newGame();
@@ -307,7 +310,7 @@ void main() {
       expect(game.joints.any(Terrain.isAnchor), isFalse);
     });
 
-    testWidgets('xây xuyên đất: từ chối, báo lý do, không thêm thanh', (
+    testWidgets('xây xuyên đất: từ chối, báo lý do, không thêm thanh', tags: 'widget', (
       tester,
     ) async {
       final game = await _newGame();
@@ -329,7 +332,7 @@ void main() {
       );
     });
 
-    testWidgets('thanh đang nằm trong đất: tô đỏ và chặn chạy thử', (
+    testWidgets('thanh đang nằm trong đất: tô đỏ và chặn chạy thử', tags: 'widget', (
       tester,
     ) async {
       final game = await _newGame();
@@ -352,7 +355,7 @@ void main() {
       expect(game.message, contains('xuyên vào đất'));
     });
 
-    testWidgets('đối xứng: neo đất phản chiếu sang vách bên kia', (
+    testWidgets('đối xứng: neo đất phản chiếu sang vách bên kia', tags: 'widget', (
       tester,
     ) async {
       final game = await _newGame();
@@ -386,7 +389,7 @@ void main() {
       );
     });
 
-    testWidgets('neo gợi ý ẩn mặc định, hiện thì dùng được miễn phí vít', (
+    testWidgets('neo gợi ý ẩn mặc định, hiện thì dùng được miễn phí vít', tags: 'widget', (
       tester,
     ) async {
       final game = await _newGame();

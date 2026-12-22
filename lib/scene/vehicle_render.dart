@@ -398,6 +398,7 @@ class VehicleRig {
     bool airborne,
   ) {
     _puffCap = switch (quality) {
+      SceneQuality.veryLow => 3,
       SceneQuality.low => 8,
       SceneQuality.medium => 16,
       SceneQuality.high => _maxPuffs,
@@ -508,7 +509,7 @@ class VehicleRig {
       }
     }
     // Dust from the driving wheels and creak puffs when overloaded.
-    if (!airborne && quality != SceneQuality.low && moving) {
+    if (!airborne && !quality.isLow && moving) {
       for (var i = 0; i < e.count; i++) {
         final em = e.items[i];
         if (em.kind != VehicleEmitterKind.dust || em.rate <= 0) continue;
@@ -530,7 +531,7 @@ class VehicleRig {
         }
       }
     }
-    if (_creak > 0.35 && !airborne && quality != SceneQuality.low) {
+    if (_creak > 0.35 && !airborne && !quality.isLow) {
       _creakAcc += dt * 5.0 * _creak;
       if (_creakAcc >= 1.0) {
         _creakAcc = 0;
@@ -641,7 +642,7 @@ void drawVehicle(
   VehicleRig? rig,
 }) {
   final q = quality ?? SceneQualitySettings.current.value;
-  final detail = q != SceneQuality.low;
+  final detail = !q.isLow;
   final model = vehicleModel(look.kind, detail: detail);
   final vr = rig ?? VehicleRig.shared;
   final t = clock ?? VehicleRig._clockWatch.elapsedMicroseconds / 1e6;
@@ -667,6 +668,7 @@ void drawVehicle(
   final paintColor = agedVehiclePaint(paint ?? defaultVehiclePaint(look.kind));
   final segCount = look.kind == VehicleModelKind.locomotive
       ? switch (q) {
+          SceneQuality.veryLow => 1,
           SceneQuality.low => 2,
           SceneQuality.medium => 3,
           SceneQuality.high => 4,

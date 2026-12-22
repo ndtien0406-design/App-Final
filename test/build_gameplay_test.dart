@@ -1,5 +1,8 @@
 // Kiểm thử thao tác xây cầu linh hoạt ở tầng GameViewModel: đặt khớp tự do,
 // đối xứng, dời khớp, chia đôi, chọn nhiều, hoàn tác/làm lại, chạy thử.
+@Tags(['widget'])
+library;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

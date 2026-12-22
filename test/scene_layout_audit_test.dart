@@ -7,6 +7,9 @@
 // Level-data conflicts (a rock on the ship lane, ...) are listed separately in
 // `dataConflicts` and printed; the scene already works around them
 // (`rockBlocks`), but the data should be fixed (docs/layout-audit.md).
+@Tags(['fast'])
+library;
+
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -109,8 +112,9 @@ void main() {
           }
         }
         final mast = g.y(boat.minClearanceY) - g.waterY;
-        if (mast < 1.0)
+        if (mast < 1.0) {
           bad.add('boat clearance only ${mast.toStringAsFixed(2)} u');
+        }
         if (boat.x < level.anchors.map((a) => a.x).reduce(math.min) ||
             boat.x > level.anchors.map((a) => a.x).reduce(math.max)) {
           bad.add('boat lane outside the build span');
@@ -240,8 +244,9 @@ void main() {
         }
         for (var j = i + 1; j < insts.length; j++) {
           final b = insts[j];
-          if ((a.x - b.x).abs() < 0.05 && (a.z - b.z).abs() < 0.05)
+          if ((a.x - b.x).abs() < 0.05 && (a.z - b.z).abs() < 0.05) {
             continue; // ship + cradle
+          }
           if ((a.x - b.x).abs() < (a.rx + b.rx) * 0.9 &&
               (a.z - b.z).abs() < (a.rz + b.rz) * 0.9) {
             bad.add(

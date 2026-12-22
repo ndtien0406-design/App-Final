@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import '../../data/audio_service.dart';
 import 'decor_cache.dart';
+import 'motion.dart';
 import 'western_extras.dart';
 import 'western_icon.dart';
 import 'western_painters.dart';
@@ -1199,11 +1200,34 @@ class WesternScrim extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Trong `PanelHost` có tiến độ vào/ra: nền tối dần, tấm bảng trượt lên và
+    // hiện ra cùng nhịp (ease-out khi vào, ease-in khi ra). Ngoài đó: như cũ.
+    final phase = PanelPhase.maybeOf(context);
+    Widget content = child;
+    if (phase != null) {
+      content = RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: phase,
+          child: child,
+          builder: (context, child) {
+            final t = phase.value;
+            final fade = Curves.easeOut.transform((t / 0.7).clamp(0.0, 1.0));
+            return Opacity(
+              opacity: fade,
+              child: Transform.translate(
+                offset: Offset(0, (1.0 - t) * 64.0),
+                child: Transform.scale(scale: 0.92 + 0.08 * t, child: child),
+              ),
+            );
+          },
+        ),
+      );
+    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onDismiss,
       child: CustomPaint(
-        painter: _ScrimPainter(opacity),
+        painter: _ScrimPainter(opacity, phase),
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(Space.s),
@@ -1211,7 +1235,7 @@ class WesternScrim extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {},
-                child: child,
+                child: content,
               ),
             ),
           ),
@@ -1222,20 +1246,22 @@ class WesternScrim extends StatelessWidget {
 }
 
 class _ScrimPainter extends CustomPainter {
-  const _ScrimPainter(this.opacity);
+  _ScrimPainter(this.opacity, this.phase) : super(repaint: phase);
   final double opacity;
+  final Animation<double>? phase;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (opacity <= 0) return;
+    final o = opacity * (phase?.value ?? 1.0);
+    if (o <= 0) return;
     final rect = Offset.zero & size;
     canvas.drawRect(
       rect,
       Paint()
         ..shader = RadialGradient(
           colors: [
-            const Color(0x9022170F).withValues(alpha: 0.56 * opacity),
-            const Color(0xDC120D09).withValues(alpha: 0.86 * opacity),
+            const Color(0x9022170F).withValues(alpha: 0.56 * o),
+            const Color(0xDC120D09).withValues(alpha: 0.86 * o),
           ],
           radius: 0.85,
         ).createShader(rect),
@@ -1243,7 +1269,8 @@ class _ScrimPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _ScrimPainter old) => old.opacity != opacity;
+  bool shouldRepaint(covariant _ScrimPainter old) =>
+      old.opacity != opacity || old.phase != phase;
 }
 
 /// Tấm ván gỗ có vân, đinh ở bốn góc: nền chung cho bảng và bảng điều khiển.

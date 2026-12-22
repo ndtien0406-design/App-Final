@@ -22,7 +22,7 @@ class DecorDetail {
   const DecorDetail._();
 
   /// True khi người chơi chọn (hoặc máy tự chọn) chất lượng Thấp.
-  static bool get simple => SceneQualitySettings.current.value == SceneQuality.low;
+  static bool get simple => SceneQualitySettings.current.value.isLow;
 
   /// Đặt trong test để buộc một mức.
   @visibleForTesting

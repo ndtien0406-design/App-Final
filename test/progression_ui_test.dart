@@ -1,5 +1,8 @@
 // Giao diện lớp tiến trình: menu chính, bản đồ có thẻ kỷ lục, Sổ thành tích,
 // Hồ sơ, giấy thăng cấp và điện tín. Dựng ảnh PNG 2712x1220 vào docs/previews/.
+@Tags(['widget'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -17,6 +20,7 @@ import 'package:xuong_cau_flutter/ui/theme/western_theme.dart';
 import 'package:xuong_cau_flutter/ui/view_models/game_view_model.dart';
 import 'package:xuong_cau_flutter/ui/views/menu_screens.dart';
 import 'package:xuong_cau_flutter/ui/views/progress_screens.dart';
+import 'support/test_env.dart';
 
 String _progress(int stars, {int? low}) => jsonEncode({
   'done': true,
@@ -88,7 +92,7 @@ Future<GameViewModel> _pump(
     ),
   );
   await tester.pump(const Duration(milliseconds: 800));
-  while (tester.takeException() != null) {}
+  expect(tester.takeException(), isNull);
   return game;
 }
 
@@ -100,7 +104,7 @@ Future<void> _snap(WidgetTester tester, GlobalKey key, String name) async {
     expect(image.width, 2712);
     expect(image.height, 1220);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    final dir = Directory('docs/previews')..createSync(recursive: true);
+    final dir = previewDir();
     File('${dir.path}/$name.png').writeAsBytesSync(data!.buffer.asUint8List());
     image.dispose();
   });
@@ -368,7 +372,7 @@ void main() {
       }
       expect(seen.length, 3);
       expect(find.text('HUY HIỆU MỚI'), findsNothing);
-      while (tester.takeException() != null) {}
+      expect(tester.takeException(), isNull);
     },
   );
 }

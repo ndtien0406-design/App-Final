@@ -1,0 +1,3 @@
+L1-run | screen=run level=1 q=medium hour=auto wx=day view=flat warm=3 meas=7
+L5-run | screen=run level=5 q=medium hour=auto wx=day view=flat warm=3 meas=7
+L11-run | screen=run level=11 q=medium hour=sunset wx=day warm=3 meas=7

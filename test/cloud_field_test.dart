@@ -1,4 +1,7 @@
 // World-space clouds: parallax with the camera, wind drift, quality counts.
+@Tags(['fast'])
+library;
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 

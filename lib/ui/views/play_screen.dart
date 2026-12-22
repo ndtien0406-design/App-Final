@@ -9,8 +9,8 @@ import '../theme/western_theme.dart';
 import '../view_models/game_view_model.dart';
 import 'build_controls.dart';
 import 'build_overlay.dart';
-import 'menu_screens.dart';
 import 'objectives_hud.dart';
+import 'result_panel.dart';
 import 'tutorial_overlay.dart';
 
 bool _beamSpans(Beam a, Beam b) =>
@@ -212,9 +212,14 @@ class _PlayHudState extends State<PlayHud> {
                           child: ListenableBuilder(
                             listenable: tutorial,
                             builder: (context, _) =>
-                                tutorialOn &&
+                                game.checkResult != null &&
+                                    pointer.selected == null &&
+                                    pointer.dragFrom == null
+                                ? CheckCard(game: game)
+                                : tutorialOn &&
                                     tutorial.active &&
-                                    !game.showingRunBlock
+                                    !game.showingRunBlock &&
+                                    !game.showingRejection
                                 ? TutorialTelegram(game: game)
                                 : _HintBanner(
                                     game: game,
@@ -337,6 +342,15 @@ class _PlayHudState extends State<PlayHud> {
                     ),
                   ] else if (game.sim != null) ...[
                     _StressMeter(game: game),
+                    Positioned(
+                      left: 168,
+                      right: _kTopRightReserve,
+                      top: 4,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: _RunHint(key: ObjectKey(game.sim), game: game),
+                      ),
+                    ),
                     RunControls(game: game),
                   ],
                 ],
@@ -367,21 +381,10 @@ class _PlayHudState extends State<PlayHud> {
                 child: _ReplayPanel(game: game),
               )
             else
-              TweenAnimationBuilder<double>(
+              ResultPanel(
                 key: ObjectKey(outcome),
-                tween: Tween<double>(begin: 0.0, end: 1.0),
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.fastOutSlowIn,
-                builder: (context, reveal, child) {
-                  return WesternScrim(
-                    opacity: reveal,
-                    child: Transform.translate(
-                      offset: Offset(0, (1.0 - reveal) * 16.0),
-                      child: child,
-                    ),
-                  );
-                },
-                child: _ResultPanel(game: game, outcome: outcome),
+                game: game,
+                outcome: outcome,
               ),
           if (game.countdown > 0)
             IgnorePointer(child: _CountdownBadge(value: game.countdown)),
@@ -937,7 +940,12 @@ class _BudgetPill extends StatelessWidget {
     final limits = level.budgetStarLimits;
     final denom = math.max(1, level.budget);
 
-    return SizedBox(
+    // Chạm bảng ngân sách để mở Bảng kê vật tư (danh sách thanh + tổng chi phí).
+    return GestureDetector(
+      key: const ValueKey<String>('budget-pill'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => game.panel = AppPanel.materials,
+      child: SizedBox(
       width: 288,
       child: PlankBox(
         fill: kWood,
@@ -1018,6 +1026,7 @@ class _BudgetPill extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -1185,6 +1194,152 @@ class _HintBannerState extends State<_HintBanner> {
                 ),
               ),
             ),
+    );
+  }
+}
+
+/// Gợi ý xoay camera trong lúc xe chạy (vài giây đầu mỗi lượt) và điện tín
+/// ngắn khi đổi camera. Kéo một ngón xoay cầu, hai ngón thu phóng.
+class _RunHint extends StatefulWidget {
+  const _RunHint({super.key, required this.game});
+  final GameViewModel game;
+
+  @override
+  State<_RunHint> createState() => _RunHintState();
+}
+
+class _RunHintState extends State<_RunHint> {
+  Timer? _timer;
+  bool _showTip = true;
+  String _message = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _message = widget.game.message;
+    widget.game.addListener(_onGame);
+    _timer = Timer(const Duration(seconds: 7), () {
+      if (mounted) setState(() => _showTip = false);
+    });
+  }
+
+  void _onGame() {
+    final m = widget.game.message;
+    if (m != _message && mounted) setState(() => _message = m);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    widget.game.removeListener(_onGame);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = _message.isNotEmpty
+        ? _message
+        : (_showTip && widget.game.countdown <= 0
+              ? 'Kéo một ngón để xoay cầu, hai ngón để phóng to'
+              : '');
+    if (text.isEmpty) return const SizedBox.shrink();
+    return IgnorePointer(
+      key: const ValueKey<String>('run-hint'),
+      child: TelegramPaper(
+        maxWidth: 480,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text,
+            maxLines: 1,
+            style: const TextStyle(
+              color: kInk,
+              fontFamily: 'RokkittBody',
+              fontSize: 13,
+              height: 18 / 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Điện tín kết quả nút "Kiểm tra": ba điều kiện của đề (nối liền hai bờ, trong
+/// ngân sách, kết cấu tới bờ) kèm lý do chưa đạt. Giữ tới khi sửa cầu.
+class CheckCard extends StatelessWidget {
+  const CheckCard({super.key, required this.game});
+  final GameViewModel game;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = game.checkResult!;
+    final ok = r.passed;
+    Widget item(bool good, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        WesternIcon(
+          icon: good ? WesternIconId.check : WesternIconId.close,
+          size: 14,
+          tint: good ? kGo : kDanger,
+        ),
+        const SizedBox(width: 3),
+        Text(
+          text,
+          style: TextStyle(
+            color: good ? kInk : kDanger,
+            fontFamily: 'RokkittBody',
+            fontSize: 13,
+            height: 18 / 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+    final budget = game.level.budget;
+    final money = r.isWithinBudget
+        ? '\$${r.totalCost}/\$$budget (còn \$${r.remainingBudget})'
+        : '\$${r.totalCost}/\$$budget (vượt \$${-r.remainingBudget})';
+    return IgnorePointer(
+      key: const ValueKey<String>('check-card'),
+      child: TelegramPaper(
+        alert: !ok,
+        maxWidth: 560,
+        tag: ok ? 'THÔNG CẦU' : 'CHƯA ĐẠT',
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  item(r.isContinuous, 'Nối liền hai bờ'),
+                  const SizedBox(width: 12),
+                  item(r.isWithinBudget, money),
+                  const SizedBox(width: 12),
+                  item(r.isAnchored, 'Kết cấu tới bờ'),
+                ],
+              ),
+              Text(
+                ok
+                    ? 'Đường sáng xanh: ${r.pathBeamIds.length} thanh nối hai bờ. Sửa cầu là mất dấu.'
+                    : (r.unmetReason ?? 'Mặt đường chưa nối liền hai bờ.'),
+                key: const ValueKey<String>('check-card-text'),
+                style: TextStyle(
+                  color: ok ? kInk : kDanger,
+                  fontFamily: 'RokkittBody',
+                  fontSize: 12,
+                  height: 16 / 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1443,18 +1598,51 @@ class _BuildTray extends StatelessWidget {
             Expanded(
               child: Center(
                 heightFactor: 1.0,
-                child: hasGuide
-                    ? WesternChip(
-                        text: wide ? guideLabel : null,
-                        iconLabel: wide ? null : guideLabel,
-                        onClick: toggleGuide,
-                        icon: WesternIconId.lightbulb,
-                        selected: showGuide,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Kiểm tra tĩnh: có đường liên tục nối hai đầu trong ngân
+                      // sách không (chưa chạy xe). Đạt thì tô sáng đường.
+                      WesternChip(
+                        key: const ValueKey<String>('check-bridge'),
+                        text: wide ? 'Kiểm tra' : null,
+                        iconLabel: wide ? null : 'Kiểm tra cầu',
+                        onClick: game.checkBridge,
+                        icon: WesternIconId.checkCircle,
+                        selected: game.checkResult?.passed == true,
                         height: 48,
                         fill: kCommand,
                         color: kCream,
-                      )
-                    : const SizedBox.shrink(),
+                      ),
+                      const SizedBox(width: 6),
+                      WesternChip(
+                        key: const ValueKey<String>('open-materials'),
+                        text: wide ? 'Bảng kê' : null,
+                        iconLabel: wide ? null : 'Bảng kê vật tư',
+                        onClick: () => game.panel = AppPanel.materials,
+                        icon: WesternIconId.listAlt,
+                        height: 48,
+                        fill: kCommand,
+                        color: kCream,
+                      ),
+                      if (hasGuide) ...[
+                        const SizedBox(width: 6),
+                        WesternChip(
+                          text: wide ? guideLabel : null,
+                          iconLabel: wide ? null : guideLabel,
+                          onClick: toggleGuide,
+                          icon: WesternIconId.lightbulb,
+                          selected: showGuide,
+                          height: 48,
+                          fill: kCommand,
+                          color: kCream,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ),
             SizedBox(width: gap),
@@ -1476,488 +1664,6 @@ class _BuildTray extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-// ---- Result Panel ----
-class _ResultPanel extends StatefulWidget {
-  const _ResultPanel({required this.game, required this.outcome});
-  final GameViewModel game;
-  final Outcome outcome;
-
-  @override
-  State<_ResultPanel> createState() => _ResultPanelState();
-}
-
-class _ResultPanelState extends State<_ResultPanel>
-    with SingleTickerProviderStateMixin {
-  int _shownStars = 0;
-  bool _skipped = false;
-  Timer? _starTimer;
-  Timer? _stampTimer;
-  late final AnimationController _stampCtrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 380),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _startSequence();
-  }
-
-  void _startSequence() {
-    final total = widget.outcome.stars;
-    if (total > 0) {
-      _starTimer = Timer.periodic(const Duration(milliseconds: 230), (t) {
-        if (!mounted || _skipped) {
-          t.cancel();
-          return;
-        }
-        final idx = _shownStars;
-        if (idx < total) {
-          setState(() => _shownStars = idx + 1);
-          widget.game.sfx.star(idx);
-        }
-        if (_shownStars >= total) {
-          t.cancel();
-        }
-      });
-    }
-    _stampTimer = Timer(Duration(milliseconds: total * 230 + 260), () {
-      if (!mounted) return;
-      if (widget.outcome.passed) widget.game.sfx.hammer();
-      _stampCtrl.forward();
-    });
-  }
-
-  void _skip() {
-    if (_skipped) return;
-    _starTimer?.cancel();
-    setState(() {
-      _skipped = true;
-      _shownStars = widget.outcome.stars;
-    });
-    if (!_stampCtrl.isAnimating && _stampCtrl.value == 0.0) {
-      _stampTimer?.cancel();
-      if (widget.outcome.passed) widget.game.sfx.hammer();
-      _stampCtrl.forward();
-    }
-  }
-
-  @override
-  void dispose() {
-    _starTimer?.cancel();
-    _stampTimer?.cancel();
-    _stampCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final game = widget.game;
-    final outcome = widget.outcome;
-    final next = game.nextLevel;
-    final revealed =
-        outcome.passed || game.store.progress(game.level.id).isCompleted;
-    final highlight = outcome.passed ? kGo : kDanger;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _skip,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620),
-        child: ParchmentBox(
-          rivets: true,
-          step: 6.0,
-          tear: 1.2,
-          seed: 21,
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Eyebrow(
-                            outcome.record
-                                ? 'HỢP ĐỒNG ${levelTag(game.level)} · Kỷ lục mới'
-                                : 'HỢP ĐỒNG ${levelTag(game.level)}',
-                            color: outcome.record ? kDanger : kMute,
-                          ),
-                          WesternHeading(
-                            outcome.passed ? 'Qua cầu rồi!' : 'Chưa qua cầu',
-                            color: kInk,
-                            size: 25,
-                            maxLines: 1,
-                          ),
-                        ],
-                      ),
-                    ),
-                    AnimatedBuilder(
-                      animation: _stampCtrl,
-                      builder: (context, child) {
-                        final raw = Curves.elasticOut.transform(
-                          _stampCtrl.value,
-                        );
-                        final clamped = raw.clamp(0.0, 1.0);
-                        final big = 1.0 + (1.0 - clamped) * 1.1;
-                        final alpha = (_stampCtrl.value * 3.0).clamp(0.0, 0.92);
-                        final rot =
-                            (-9.0 - (1.0 - clamped) * 14.0) * math.pi / 180.0;
-                        return Opacity(
-                          opacity: alpha,
-                          child: Transform.rotate(
-                            angle: rot,
-                            child: Transform.scale(scale: big, child: child),
-                          ),
-                        );
-                      },
-                      child: InkStamp(
-                        text: outcome.passed ? 'THÀNH CÔNG' : 'THẤT BẠI',
-                        color: outcome.passed
-                            ? const Color(0xFFB3261E)
-                            : const Color(0xFF3B2A1E),
-                        fontSize: 18,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          flex: 91,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: kRaised,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: kRule),
-                            ),
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: List.generate(3, (i) {
-                                    final awarded = i < _shownStars;
-                                    return Padding(
-                                      padding: EdgeInsets.only(
-                                        right: i < 2 ? 4 : 0,
-                                      ),
-                                      child: awarded
-                                          ? StampDrop(
-                                              key: ValueKey<int>(i),
-                                              fromScale: _skipped ? 1.0 : 2.4,
-                                              tilt: i.isEven ? -10 : 8,
-                                              child: const SheriffStar(
-                                                size: 36,
-                                              ),
-                                            )
-                                          : Transform.scale(
-                                              scale: 0.78,
-                                              child: const SheriffStar(
-                                                size: 36,
-                                                on: false,
-                                                off: Color(0x33000000),
-                                              ),
-                                            ),
-                                    );
-                                  }),
-                                ),
-                                const SizedBox(height: 7),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      '\$${outcome.cost}',
-                                      style: const TextStyle(
-                                        color: kInk,
-                                        fontFamily: 'RokkittSlab',
-                                        fontSize: 20,
-                                        height: 26 / 20,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Padding(
-                                      padding: const EdgeInsets.only(bottom: 3),
-                                      child: WesternLabel(
-                                        '/ \$${game.level.budget}',
-                                        color: kMute,
-                                        size: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 7),
-                                WesternProgress(
-                                  fraction:
-                                      (outcome.cost /
-                                              math.max(1, game.level.budget))
-                                          .clamp(0.0, 1.0),
-                                  track: const Color(0x33000000),
-                                  fill: highlight,
-                                ),
-                                if (outcome.passed) ...[
-                                  const SizedBox(height: 6),
-                                  Container(
-                                    key: const ValueKey<String>('result-bonus'),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0x33F0BD6E),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: kGold.withValues(alpha: 0.7),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const CoinIcon(size: 20),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            alignment: Alignment.centerLeft,
-                                            child: WesternLabel(
-                                              'Tiền thưởng \$${math.max(0, game.level.budget - outcome.cost)}',
-                                              color: kAmber,
-                                              size: 14,
-                                              bold: true,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                                const SizedBox(height: 7),
-                                Row(
-                                  children: [
-                                    const WesternIcon(
-                                      icon: WesternIconId.speed,
-                                      label: 'Ứng suất đỉnh',
-                                      size: 16,
-                                      tint: kMute,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    WesternLabel(
-                                      '${(outcome.peakStress * 100).round()}%',
-                                      color: kMute,
-                                      size: 12,
-                                    ),
-                                    if (outcome.passed &&
-                                        outcome.broken > 0) ...[
-                                      const SizedBox(width: 5),
-                                      WesternLabel(
-                                        '· Gãy ${outcome.broken}',
-                                        color: kDanger,
-                                        size: 12,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                if (!outcome.passed &&
-                                    outcome.reason != null) ...[
-                                  const SizedBox(height: 6),
-                                  WesternLabel(
-                                    outcome.reason!,
-                                    color: kDanger,
-                                    size: 12,
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (outcome.quests.isNotEmpty) ...[
-                          const SizedBox(width: 12),
-                          Expanded(
-                            flex: 134,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: kRaised,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: kRule),
-                              ),
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Eyebrow(
-                                    'Mục tiêu phụ · ${outcome.quests.where((q) => q.done).length}/${outcome.quests.length}',
-                                  ),
-                                  const SizedBox(height: 2),
-                                  for (final res in outcome.quests)
-                                    Builder(
-                                      builder: (context) {
-                                        final visible = revealed || res.done;
-                                        final detail = switch (res.measured) {
-                                          null => null,
-                                          final amount => switch (res
-                                              .quest
-                                              .type) {
-                                            QuestType.finishWithin =>
-                                              '${amount.toStringAsFixed(1)} s',
-                                            QuestType.buildHeight =>
-                                              '${amount.toStringAsFixed(1)} ô',
-                                            QuestType.peakStressAtMost ||
-                                            QuestType.collapseAtLeast =>
-                                              '${(amount * 100).round()}%',
-                                            QuestType.onlyMaterials => null,
-                                          },
-                                        };
-                                        return ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                            minHeight: 28,
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 3,
-                                            ),
-                                            child: Row(
-                                              children: [
-                                                WesternIcon(
-                                                  icon: res.done
-                                                      ? WesternIconId.checkBox
-                                                      : WesternIconId
-                                                            .checkBoxOutlineBlank,
-                                                  label: res.done
-                                                      ? 'Đã đạt'
-                                                      : 'Chưa đạt',
-                                                  size: 18,
-                                                  tint: res.done ? kGo : kMute,
-                                                ),
-                                                const SizedBox(width: 5),
-                                                WesternIcon(
-                                                  icon: visible
-                                                      ? questIcon(
-                                                          res.quest.type,
-                                                        )
-                                                      : WesternIconId.lock,
-                                                  size: 15,
-                                                  tint: res.done ? kGo : kMute,
-                                                ),
-                                                const SizedBox(width: 6),
-                                                Expanded(
-                                                  child: WesternLabel(
-                                                    visible
-                                                        ? compactQuest(
-                                                            res.quest,
-                                                          )
-                                                        : 'Mở khi qua màn',
-                                                    color: kInk,
-                                                    size: 12,
-                                                  ),
-                                                ),
-                                                if (visible &&
-                                                    detail != null) ...[
-                                                  const SizedBox(width: 6),
-                                                  WesternLabel(
-                                                    detail,
-                                                    color: kMute,
-                                                    size: 12,
-                                                    bold: true,
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  key: const ValueKey<String>('result-actions'),
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    WesternChip(
-                      text: 'Bản đồ',
-                      onClick: () => game.goTo(AppScreen.map),
-                      icon: WesternIconId.map,
-                      fill: kCommand,
-                      textSize: 13,
-                    ),
-                    if (game.replay.length > 1)
-                      WesternChip(
-                        text: 'Xem lại',
-                        fill: kCommand,
-                        onClick: () => game.inspectingReplay = true,
-                        icon: WesternIconId.movie,
-                        iconLabel: 'Xem lại',
-                        textSize: 13,
-                      ),
-                    if (outcome.passed)
-                      WesternChip(
-                        fill: kCommand,
-                        text: 'Sửa cầu',
-                        onClick: game.stopTest,
-                        icon: WesternIconId.build,
-                        textSize: 13,
-                      )
-                    else
-                      WesternChip(
-                        fill: kCommand,
-                        text: 'Chạy lại',
-                        onClick: game.runTest,
-                        icon: WesternIconId.replay,
-                        textSize: 13,
-                      ),
-                    if (outcome.passed && next != null)
-                      WesternChip(
-                        text: 'Màn tiếp theo',
-                        onClick: () => game.play(next),
-                        icon: WesternIconId.skipNext,
-                        color: kInk,
-                        fill: kActionGold,
-                        textSize: 14,
-                      )
-                    else if (outcome.passed)
-                      WesternChip(
-                        text: 'Chạy lại',
-                        fill: kActionGold,
-                        onClick: game.runTest,
-                        icon: WesternIconId.replay,
-                        textSize: 14,
-                      )
-                    else
-                      WesternChip(
-                        text: 'Thử lại',
-                        fill: kActionGold,
-                        onClick: game.fixWeakBeam,
-                        icon: WesternIconId.build,
-                        textSize: 14,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

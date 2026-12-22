@@ -19,6 +19,7 @@ export 'pathfinding.dart';
 export 'solver.dart';
 export 'structure.dart';
 export 'terrain.dart';
+export 'validation.dart';
 
 class Levels {
   const Levels._();
@@ -51,6 +52,9 @@ class Rules {
       pathBeamIds: r.pathBeamIds,
       unmetReason: Terrain.runBlockReason,
       canRun: false,
+      deadEndAnchorIds: r.deadEndAnchorIds,
+      isAnchored: r.isAnchored,
+      partialBeamIds: r.partialBeamIds,
     );
   }
 

@@ -19,6 +19,8 @@ import 'data/startup_trace.dart';
 import 'data/store.dart';
 import 'dev/perf_harness.dart';
 import 'scene/depth_rasterizer.dart';
+import 'scene/device_profile.dart';
+import 'scene/frame_governor.dart';
 import 'scene/glb_loader.dart';
 import 'scene/quality.dart';
 import 'ui/theme/decor_cache.dart';
@@ -26,6 +28,7 @@ import 'ui/theme/western_painters.dart';
 import 'ui/view_models/game_view_model.dart';
 import 'ui/views/app_shell.dart';
 import 'ui/views/progress_screens.dart';
+import 'ui/views/screen_transitions.dart';
 
 Future<void> main() async {
   StartupTrace.begin();
@@ -58,11 +61,16 @@ Future<BootResult> bootGame() async {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
   ]);
   final storeFuture = Store.open();
+  final profileFuture = DeviceProfile.detect();
   final gpuFuture = DepthRasterizer.initialize();
 
   final store = await storeFuture;
   StartupTrace.mark('store');
-  SceneQualitySettings.init(store.sceneQuality);
+  // Nhịp chuyển cảnh người chơi đã chọn (Chậm / Vừa / Nhanh).
+  store.motionSpeed.apply();
+  final profile = await profileFuture;
+  SceneQualitySettings.init(store.sceneQuality, profile: profile);
+  StartupTrace.mark('device: $profile');
   DayTimeSettings.init(store.dayTime);
   _followSceneQuality();
   // No-op unless the legacy GLB fleet is switched on (GlbVehicleCache.enabled).
@@ -94,6 +102,7 @@ void afterFirstFrame(BootResult boot) {
   MemoryPressure.register('decor', (critical) {
     if (critical) DecorCache.clear();
   });
+  FrameGovernor.start();
   PerfHarness.start(boot.game);
   unawaited(_startAudio(boot));
 }
@@ -155,8 +164,11 @@ class _BootAppState extends State<BootApp> {
   @override
   Widget build(BuildContext context) {
     final result = _result;
-    if (result != null) return XuongCauApp(game: result.game);
-    return BootSplash(failed: _error != null);
+    // Màn khởi động mờ dần sang app thật (không chớp tắt).
+    return BootHandoff(
+      splash: BootSplash(failed: _error != null),
+      app: result == null ? null : XuongCauApp(game: result.game),
+    );
   }
 }
 

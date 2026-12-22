@@ -31,14 +31,15 @@ class Pathfinding {
 
     final floating = _floatingStructure(level, beams);
     final canRun = parent.isNotEmpty && within && !floating;
-    String? reason;
-    if (!within) {
-      reason = 'Vượt ngân sách \$${total - budget}.';
-    } else if (parent.isEmpty) {
-      reason = 'Đặt mặt đường từ bờ xuất phát.';
-    } else if (floating) {
-      reason = 'Kết cấu chưa tới bờ.';
-    }
+    // Nêu đủ MỌI điều kiện chưa đạt (không chỉ điều kiện đầu tiên).
+    final reasons = <String>[
+      if (!within) 'Vượt ngân sách \$${total - budget}.',
+      if (!continuous)
+        parent.isEmpty
+            ? 'Đặt mặt đường từ bờ xuất phát.'
+            : 'Mặt đường chưa nối liền hai bờ.',
+      if (floating) 'Kết cấu chưa tới bờ.',
+    ];
 
     return TestResult(
       passed: continuous && canRun,
@@ -48,9 +49,43 @@ class Pathfinding {
       remainingBudget: budget - total,
       pathAnchorIds: anchorIds.toList(),
       pathBeamIds: beamIds.toList(),
-      unmetReason: reason,
+      unmetReason: reasons.isEmpty ? null : reasons.join(' '),
       canRun: canRun,
+      deadEndAnchorIds: continuous ? const [] : deadEnds(level, beams),
+      isAnchored: !floating,
+      partialBeamIds: continuous ? const [] : partialRoad(level, beams),
     );
+  }
+
+  /// Thanh mặt đường đã nối được từ bờ xuất phát (phần mặt đường "còn sống").
+  static List<String> partialRoad(Level level, List<Beam> beams) {
+    final parents = _roadParents(
+      level.startAnchorId,
+      _roadLinks(level, beams),
+    );
+    final reached = {level.startAnchorId, ...parents.keys};
+    return [
+      for (final b in beams)
+        if (b.material.isRoadSurface &&
+            reached.contains(b.fromId) &&
+            reached.contains(b.toId))
+          b.id,
+    ];
+  }
+
+  /// Đầu mút cụt của mặt đường đi ra từ bờ xuất phát (chưa tới bờ kia): neo
+  /// với đúng một thanh mặt đường nối vào. Dùng để tô đỏ chỗ đứt.
+  static List<String> deadEnds(Level level, List<Beam> beams) {
+    final links = _roadLinks(level, beams);
+    final parents = _roadParents(level.startAnchorId, links);
+    final out = <String>[];
+    for (final id in parents.keys) {
+      if (id == level.endAnchorId) continue;
+      if ((links[id]?.length ?? 0) == 1) out.add(id);
+    }
+    // Bờ xuất phát không có mặt đường nào: chính bờ đó là chỗ đứt.
+    if (parents.isEmpty) out.add(level.startAnchorId);
+    return out;
   }
 
   static double? launchTipX(Level level, List<Beam> beams) {

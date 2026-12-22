@@ -1,0 +1,2 @@
+L11-run-auto | screen=run level=11 q=auto hour=sunset wx=day warm=2 meas=25
+L5-run-auto | screen=run level=5 q=auto hour=auto wx=day warm=2 meas=25

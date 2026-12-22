@@ -1,0 +1,19 @@
+# Tầng test của Xưởng Cầu. Mỗi file test gắn MỘT tầng ở đầu file bằng
+# `@Tags(['fast'])` + `library;` (test lẻ trong file có thể thêm `tags:`).
+# Chạy bằng tool/check.ps1 (xem tool/README.md và docs/testing.md).
+tags:
+  # Logic thuần: lõi, dữ liệu, kiểm tra hợp lệ, yêu cầu đặc tả. Vài chục giây.
+  fast:
+  # Dựng widget / UI (testWidgets, vẽ 3D phần mềm). Vài phút.
+  widget:
+    timeout: 2x
+  # Xuất ảnh minh chứng (ghi vào build/previews, không phải docs/previews).
+  preview:
+    timeout: 2x
+  # Đo hiệu năng, benchmark, công cụ sinh dữ liệu: nhạy với tải máy.
+  slow:
+    timeout: 3x
+
+# Mặc định của `flutter test` là 30 giây mỗi test; ảnh/hoạt cảnh vẽ bằng CPU
+# trên máy đang bận có thể chậm hơn nhiều mà không phải lỗi.
+timeout: 2x

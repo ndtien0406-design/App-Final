@@ -715,6 +715,22 @@ class ProfileBook extends StatelessWidget {
         service: service,
         title: 'Hồ sơ',
         children: [
+          if (store.profileName case final name?) ...[
+            Center(
+              child: Text(
+                name,
+                key: const ValueKey<String>('profile-name'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: kInk,
+                  fontFamily: 'RokkittSlab',
+                  fontSize: 17,
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
           Center(
             child: Text(
               'Qua ${snap.levelsDone}/${levels.length} màn',

@@ -1,6 +1,4 @@
 // Root navigation, scene layers, and modal panels.
-import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:flutter/scheduler.dart';
 import '../../core/api.dart';
@@ -10,9 +8,12 @@ import '../../scene/weather.dart';
 import '../theme/western_theme.dart';
 import '../view_models/game_view_model.dart';
 import 'level_editor.dart';
+import 'level_wipe.dart';
+import 'paper_roll.dart';
 import 'menu_screens.dart';
 import 'play_screen.dart';
 import 'report_panel.dart';
+import 'screen_transitions.dart';
 
 /// Chữ ký các trường của [GameViewModel] mà khung ứng dụng (màn, bảng, HUD)
 /// đọc khi dựng. Mỗi bước mô phỏng chỉ đổi khung hình (`frame`), nên khi xe
@@ -93,6 +94,11 @@ class _AppShellState extends State<AppShell>
   Duration? _lastSimTick;
   List<Object?>? _gameSig;
 
+  /// Màn đang được VẼ. Thường trùng `game.screen`; khi chạy rèm (menu <-> bản
+  /// đồ, thoát màn chơi) nó đứng yên ở màn cũ tới lúc rèm khép kín, nhờ đó cảnh
+  /// 3D và HUD cũ không đổi chế độ lộ ra sau tấm rèm đang kéo xuống.
+  late AppScreen _shown;
+
   late bool _showGuide;
   int _lastGuideLevelId = -1;
   AppScreen _lastGuideScreen = AppScreen.menu;
@@ -103,6 +109,7 @@ class _AppShellState extends State<AppShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _weather = WeatherCycle()..addListener(_onWeatherChanged);
+    _shown = widget.game.screen;
     _syncGuideDefaults();
     widget.game.addListener(_onGameChanged);
     widget.game.pointer.addListener(_onPointerChanged);
@@ -122,8 +129,25 @@ class _AppShellState extends State<AppShell>
     }
   }
 
+  /// Vào màn chơi đã có cửa saloon che (`LevelWipe`), nên đổi ngay không rèm.
+  /// Mọi đổi màn khác (menu <-> bản đồ, thoát màn chơi) đi qua rèm.
+  void _followScreen() {
+    final g = widget.game;
+    if (_shown == g.screen) return;
+    if (g.screen == AppScreen.play || g.levelEntry != null) {
+      _shown = g.screen;
+    }
+  }
+
+  /// Rèm vừa khép kín: thay sang màn đích mới nhất.
+  void _onCurtainSwap() {
+    if (!mounted) return;
+    setState(() => _shown = widget.game.screen);
+  }
+
   void _onGameChanged() {
     if (!mounted) return;
+    _followScreen();
     _syncGuideDefaults();
     _syncSimTicker();
     final g = widget.game;
@@ -238,7 +262,7 @@ class _AppShellState extends State<AppShell>
 
     final targetGridAlpha = (!editingBridge || game.intro)
         ? 0.0
-        : ((pointer.dragFrom != null || pointer.selected != null) ? 1.0 : 0.28);
+        : ((pointer.dragFrom != null || pointer.selected != null) ? 1.0 : 0.6);
 
     final canSystemPop = game.levelEntry == null && game.panel == null && menu;
 
@@ -254,9 +278,10 @@ class _AppShellState extends State<AppShell>
           children: [
             // Lớp cảnh tự lắng nghe game + con trỏ (ghost, neo chiếu đổi mỗi
             // khung kéo), không kéo theo việc dựng lại HUD / màn hình.
-            if (game.screen != AppScreen.map)
+            if (_shown != AppScreen.map)
               _GameSceneLayer(
                 game: game,
+                screen: _shown,
                 showGuide: _showGuide,
                 weather: _weather.value,
               ),
@@ -279,12 +304,11 @@ class _AppShellState extends State<AppShell>
                   );
                 },
               ),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 360),
-              switchInCurve: Curves.fastOutSlowIn,
-              switchOutCurve: Curves.fastOutSlowIn,
-              transitionBuilder: _curtainTransition,
-              child: switch (game.screen) {
+            ScreenCurtainHost(
+              shown: _shown,
+              target: game.screen,
+              onSwap: _onCurtainSwap,
+              child: switch (_shown) {
                 AppScreen.menu => MainMenuScreen(
                   key: const ValueKey<AppScreen>(AppScreen.menu),
                   game: game,
@@ -307,59 +331,29 @@ class _AppShellState extends State<AppShell>
                         game.setAnchorHints(_showGuide);
                       },
                     ),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 240),
-                      transitionBuilder: (child, anim) => FadeTransition(
-                        opacity: anim,
-                        child: SlideTransition(
-                          position:
-                              Tween<Offset>(
-                                begin: const Offset(0, 0.09),
-                                end: Offset.zero,
-                              ).animate(
-                                CurvedAnimation(
-                                  parent: anim,
-                                  curve: Curves.fastOutSlowIn,
-                                ),
-                              ),
-                          child: child,
-                        ),
+                    // Thẻ giới thiệu màn: chờ cửa saloon hé mở rồi trượt/mở cuộn
+                    // vào (Motion.panel); bấm "Bắt đầu" thì cuộn lại (panelOut).
+                    ValueListenableBuilder<bool>(
+                      valueListenable: LevelWipe.revealed,
+                      builder: (context, revealed, _) => PaperHost(
+                        show: game.intro && revealed,
+                        child: game.intro
+                            ? IntroCard(
+                                key: ValueKey<int>(game.level.id),
+                                game: game,
+                              )
+                            : const SizedBox.shrink(),
                       ),
-                      child: game.intro
-                          ? IntroCard(
-                              key: ValueKey<int>(game.level.id),
-                              game: game,
-                            )
-                          : const SizedBox.shrink(
-                              key: ValueKey<String>('no-intro'),
-                            ),
                     ),
                   ],
                 ),
               },
             ),
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 240),
-              transitionBuilder: (child, anim) => FadeTransition(
-                opacity: anim,
-                child: SlideTransition(
-                  position:
-                      Tween<Offset>(
-                        begin: const Offset(0, 0.08),
-                        end: Offset.zero,
-                      ).animate(
-                        CurvedAnimation(
-                          parent: anim,
-                          curve: Curves.fastOutSlowIn,
-                        ),
-                      ),
-                  child: child,
-                ),
-              ),
-              child: _buildPanel(game, pointer),
-            ),
+            // Bảng trượt vào/ra (cài đặt, tạm dừng, bảng kê, kịch bản, chỉnh
+            // màn, báo cáo): nền tối dần + tấm bảng trượt, xem PanelHost.
+            PanelHost(id: game.panel, child: _buildPanel(game, pointer)),
             if (game.levelEntry != null)
-              _LevelWipe(
+              LevelWipe(
                 key: ObjectKey(game.levelEntry),
                 game: game,
                 entry: game.levelEntry!,
@@ -368,34 +362,6 @@ class _AppShellState extends State<AppShell>
           ],
         ),
       ),
-    );
-  }
-
-  /// Menu <-> bản đồ: rèm nhung saloon kéo xuống rồi kéo lên. Màn chơi chỉ mờ.
-  static Widget _curtainTransition(Widget child, Animation<double> anim) {
-    if (child.key == const ValueKey<AppScreen>(AppScreen.play)) {
-      return FadeTransition(opacity: anim, child: child);
-    }
-    return AnimatedBuilder(
-      animation: anim,
-      child: child,
-      builder: (context, child) {
-        // anim: 0 -> 1 khi màn mới vào; 1 -> 0 khi màn cũ ra.
-        final v = anim.value;
-        final cover = anim.status == AnimationStatus.reverse
-            ? 1.0 - v
-            : math.min(1.0 - v, v * 3.0);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Opacity(opacity: Curves.easeIn.transform(anim.value), child: child),
-            if (cover > 0.001)
-              IgnorePointer(
-                child: CustomPaint(painter: CurtainPainter(extent: cover)),
-              ),
-          ],
-        );
-      },
     );
   }
 
@@ -450,6 +416,18 @@ class _AppShellState extends State<AppShell>
                   ),
                   Expanded(
                     child: _MaterialAmount(
+                      label: game.totalCost > game.level.budget
+                          ? 'Vượt'
+                          : 'Còn lại',
+                      value:
+                          '\$${(game.level.budget - game.totalCost).abs()}',
+                      color: game.totalCost > game.level.budget
+                          ? kDanger
+                          : kGo,
+                    ),
+                  ),
+                  Expanded(
+                    child: _MaterialAmount(
                       label: 'Số dầm',
                       value: '${game.beams.length}',
                     ),
@@ -463,6 +441,7 @@ class _AppShellState extends State<AppShell>
                 Flexible(
                   child: BeamTable(
                     beams: game.beams,
+                    level: game.level,
                     scrollRows: true,
                     pointLabel: (id) {
                       final point = game.point(id);
@@ -525,11 +504,16 @@ class _MaterialAmount extends StatelessWidget {
 class _GameSceneLayer extends StatefulWidget {
   const _GameSceneLayer({
     required this.game,
+    required this.screen,
     required this.showGuide,
     required this.weather,
   });
 
   final GameViewModel game;
+
+  /// Màn đang vẽ (xem `_AppShellState._shown`), không phải lúc nào cũng là
+  /// `game.screen`: trong lúc rèm kéo xuống cảnh giữ nguyên chế độ cũ.
+  final AppScreen screen;
   final bool showGuide;
   final WeatherKind weather;
 
@@ -593,8 +577,8 @@ class _GameSceneLayerState extends State<_GameSceneLayer> {
 
   Widget _buildScene() {
     final pointer = game.pointer;
-    final playing = game.screen == AppScreen.play;
-    final menu = game.screen == AppScreen.menu;
+    final playing = widget.screen == AppScreen.play;
+    final menu = widget.screen == AppScreen.menu;
     final editingBridge = playing && !game.inOrbit;
     final Beam? guide;
     if (showGuide && editingBridge) {
@@ -622,7 +606,14 @@ class _GameSceneLayerState extends State<_GameSceneLayer> {
           )
         : null;
 
-    return QuarrySceneWidget(
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (e) {
+        _dragFrom = e.position;
+        _dragSwitched = false;
+      },
+      onPointerMove: _onScenePointerMove,
+      child: QuarrySceneWidget(
       level: game.sceneLevel,
       beams: playing ? game.beams : const [],
       freeJoints: playing ? game.sceneJoints : const [],
@@ -652,9 +643,26 @@ class _GameSceneLayerState extends State<_GameSceneLayer> {
                   : null,
               cursor: pointer.cursor,
               revealAnchors: game.revealedAnchorIds,
+              hideIdleAnchors: !game.showAnchorHints,
             )
           : null,
+    ),
     );
+  }
+
+  Offset? _dragFrom;
+  bool _dragSwitched = false;
+
+  /// Xoay cầu khi xe đang chạy: "Ghế lái" cố định theo xe nên kéo ngón không xoay
+  /// được; kéo là tự về "Toàn cảnh" để xoay (nút "Camera" đổi lại bất cứ lúc nào).
+  void _onScenePointerMove(PointerMoveEvent e) {
+    final from = _dragFrom;
+    if (from == null || _dragSwitched) return;
+    if (game.sim == null || game.cameraMode != CameraMode.driver) return;
+    if ((e.position - from).distance < 28) return;
+    _dragSwitched = true;
+    game.cameraMode = CameraMode.overview;
+    game.setMessage('Ghế lái cố định theo xe, đã về Toàn cảnh để xoay cầu nghen.');
   }
 }
 
@@ -829,152 +837,6 @@ class _ScenariosSheet extends StatelessWidget {
                 ),
               ),
         ],
-      ),
-    );
-  }
-}
-
-// ---- Saloon Door Level Transition Wipe ----
-class _LevelWipe extends StatefulWidget {
-  const _LevelWipe({super.key, required this.game, required this.entry});
-  final GameViewModel game;
-  final LevelEntry entry;
-
-  @override
-  State<_LevelWipe> createState() => _LevelWipeState();
-}
-
-class _LevelWipeState extends State<_LevelWipe>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _cover = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 300),
-    reverseDuration: const Duration(milliseconds: 340),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _runWipe();
-  }
-
-  Future<void> _runWipe() async {
-    await _cover.forward();
-    if (!mounted) return;
-    widget.game.openLevel(widget.entry);
-    await Future<void>.delayed(const Duration(milliseconds: 240));
-    if (!mounted) return;
-    await _cover.reverse();
-    if (!mounted) return;
-    widget.game.endLevelEntry(widget.entry);
-  }
-
-  @override
-  void dispose() {
-    _cover.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final level = widget.entry.level;
-    return AbsorbPointer(
-      child: AnimatedBuilder(
-        animation: _cover,
-        builder: (context, _) {
-          final v = Curves.fastOutSlowIn.transform(_cover.value);
-          final posterT = ((v - 0.55) / 0.45).clamp(0.0, 1.0);
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              final halfW = math.max(1.0, constraints.maxWidth / 2.0);
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(
-                    color: const Color(
-                      0xFF120D09,
-                    ).withValues(alpha: (v * 0.6).clamp(0.0, 1.0)),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Transform.translate(
-                          offset: Offset(-(1.0 - v) * halfW, 0),
-                          child: const CustomPaint(
-                            painter: SaloonDoorPainter(left: true),
-                            child: SizedBox.expand(),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Transform.translate(
-                          offset: Offset((1.0 - v) * halfW, 0),
-                          child: const CustomPaint(
-                            painter: SaloonDoorPainter(left: false),
-                            child: SizedBox.expand(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Center(
-                    child: Opacity(
-                      opacity: posterT,
-                      child: Transform.translate(
-                        offset: Offset(0, (1.0 - posterT) * 14.0),
-                        child: Transform.scale(
-                          scale: 0.95 + 0.05 * posterT,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 260),
-                            child: AgedPaperBox(
-                              seed: level.id,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 36,
-                                vertical: 22,
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text(
-                                    'TRUY NÃ · NHIỆM VỤ',
-                                    style: TextStyle(
-                                      color: kStampRed,
-                                      fontFamily: 'RokkittSlab',
-                                      fontSize: 14,
-                                      letterSpacing: 5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Eyebrow(levelTag(level), color: kMute),
-                                  const SizedBox(height: 4),
-                                  WesternHeading(
-                                    level.title,
-                                    color: kInk,
-                                    size: 30,
-                                    maxLines: 1,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  SizedBox(
-                                    width: 300,
-                                    child: TelegramStrip(
-                                      text:
-                                          'Điện tín: tiền thưởng \$${level.budget} · stop',
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          );
-        },
       ),
     );
   }

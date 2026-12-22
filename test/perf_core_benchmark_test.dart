@@ -2,6 +2,9 @@
 //   flutter test test/perf_core_benchmark_test.dart
 // Các ngưỡng assert rất rộng (chỉ bắt hồi quy lớn), số đo ghi ở docs/performance-core.md.
 
+@Tags(['slow'])
+library;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

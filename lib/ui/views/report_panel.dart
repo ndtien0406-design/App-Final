@@ -12,44 +12,65 @@ import 'play_screen.dart';
 String shortAnchorId(String anchorId) =>
     anchorId.startsWith('a_') ? anchorId.substring(2) : anchorId;
 
+/// Danh sách thanh: điểm nối, vật liệu, chiều dài, chi phí từng thanh và TỔNG.
+///
+/// Khi có [level], bảng tách chi phí mỗi thanh thành giá thanh theo độ dài
+/// (`round(dài × đơn giá)`) cộng phụ phí vít neo đất (30 mỗi đầu bắt vào đất),
+/// để cộng tay ra đúng tổng chi phí hiện trên HUD.
 class BeamTable extends StatelessWidget {
   const BeamTable({
     super.key,
     required this.beams,
     this.scrollRows = false,
     this.pointLabel = shortAnchorId,
+    this.level,
+    this.showTotal = true,
   });
   final List<Beam> beams;
   final bool scrollRows;
   final String Function(String) pointLabel;
 
+  /// Có thì hiện thêm hai cột "Giá thanh" và "Phụ phí neo".
+  final Level? level;
+  final bool showTotal;
+
+  /// Giá thanh theo độ dài (chưa tính phụ phí neo).
+  static int baseCost(Level level, Beam b) =>
+      Geometry.beamCost(b.length, level.unitRate, b.material);
+
+  /// Phụ phí vít neo đất của thanh = chi phí - giá theo độ dài.
+  static int surcharge(Level level, Beam b) => b.cost - baseCost(level, b);
+
+  static String money(int v) => '\$$v';
+
   Widget _line(
-    String a,
-    String b,
-    String c,
-    String d, {
+    List<String> cells, {
     bool heading = false,
     bool shaded = false,
+    bool total = false,
   }) {
-    Widget cell(String text, {TextAlign align = TextAlign.start}) =>
-        WesternLabel(
-          text,
-          color: heading ? kBrassHi : kInk,
-          size: 13,
-          bold: heading,
-          align: align,
-        );
+    final flex = level == null
+        ? const [14, 9, 8, 7]
+        : const [13, 7, 6, 6, 6, 7];
+    Widget cell(String text, int i) => WesternLabel(
+      text,
+      color: heading ? kBrassHi : kInk,
+      size: 13,
+      bold: heading || total,
+      align: i < 2 ? TextAlign.start : TextAlign.end,
+    );
 
     return Container(
-      color: heading ? kLeather : (shaded ? kRaised : null),
+      color: heading
+          ? kLeather
+          : (total ? kAmber.withValues(alpha: 0.28) : (shaded ? kRaised : null)),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       child: Row(
         children: [
-          Expanded(flex: 14, child: cell(a)),
-          const SizedBox(width: 8),
-          Expanded(flex: 9, child: cell(b)),
-          Expanded(flex: 8, child: cell(c, align: TextAlign.end)),
-          Expanded(flex: 7, child: cell(d, align: TextAlign.end)),
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i == 1) const SizedBox(width: 8),
+            Expanded(flex: flex[i], child: cell(cells[i], i)),
+          ],
         ],
       ),
     );
@@ -57,37 +78,55 @@ class BeamTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lv = level;
     final rows = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (index, b) in beams.indexed)
-          _line(
+          _line([
             '${pointLabel(b.fromId)} – ${pointLabel(b.toId)}',
             b.material.shortName,
             '${b.length.toStringAsFixed(2).replaceAll('.', ',')} ô',
-            '\$${b.cost}',
-            shaded: index.isEven,
-          ),
+            if (lv != null) ...[
+              money(baseCost(lv, b)),
+              surcharge(lv, b) == 0 ? '–' : '+${money(surcharge(lv, b))}',
+            ],
+            money(b.cost),
+          ], shaded: index.isEven),
       ],
     );
+    final totalCost = beams.fold<int>(0, (sum, b) => sum + b.cost);
+    final totalRow = !showTotal
+        ? null
+        : _line([
+            'Tổng ${beams.length} thanh',
+            '',
+            '',
+            if (lv != null) ...[
+              money(beams.fold<int>(0, (sum, b) => sum + baseCost(lv, b))),
+              money(beams.fold<int>(0, (sum, b) => sum + surcharge(lv, b))),
+            ],
+            money(totalCost),
+          ], total: true);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
-          child: _line(
+          child: _line([
             'Điểm nối',
             'Vật liệu',
             'Chiều dài',
+            if (lv != null) ...['Giá thanh', 'Phụ phí neo'],
             'Chi phí',
-            heading: true,
-          ),
+          ], heading: true),
         ),
         if (scrollRows)
           Flexible(child: SingleChildScrollView(child: rows))
         else
           rows,
+        ?totalRow,
       ],
     );
   }
@@ -255,7 +294,10 @@ class _ReportSheetState extends State<ReportSheet> {
     final game = widget.game;
     final level = game.level;
     final preset = level.presetEvidence;
-    final recordBridge = game.store.bestSolution(level.id);
+    final recordBridge = Lattice.resolvable(
+      level,
+      game.store.bestSolution(level.id),
+    );
     final rawScenarios = <(String, String, List<Beam>, bool)>[
       if (preset != null) ...[
         (
@@ -374,7 +416,6 @@ class _ReportSheetState extends State<ReportSheet> {
                     ? 'Đạt'
                     : result.unmetReason ?? 'Mặt đường chưa nối liền hai bờ';
                 final canLoad = rawScenarios[i].$4;
-                final total = s.beams.fold<int>(0, (sum, b) => sum + b.cost);
                 final expanded = _expandedScenario == i;
                 return Container(
                   decoration: BoxDecoration(
@@ -437,14 +478,7 @@ class _ReportSheetState extends State<ReportSheet> {
                             size: 11,
                           )
                         else ...[
-                          BeamTable(beams: s.beams),
-                          const SizedBox(height: 4),
-                          WesternLabel(
-                            'Σ ${s.beams.length} thanh = \$$total',
-                            color: kAmber,
-                            size: 12,
-                            bold: true,
-                          ),
+                          BeamTable(beams: s.beams, level: level),
                         ],
                         if (canLoad) ...[
                           const SizedBox(height: 8),

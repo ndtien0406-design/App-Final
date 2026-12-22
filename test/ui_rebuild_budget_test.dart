@@ -11,6 +11,9 @@
 //     (debugOnProfilePaint) — phản ánh việc UI làm mỗi khung khi đứng yên.
 //  2. Vi đo painter: thời gian ghi lệnh vẽ (Picture) cho các painter chính.
 //     Chạy JIT/debug nên số tuyệt đối cao hơn máy thật; dùng để so tương đối.
+@Tags(['slow'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 

@@ -679,6 +679,9 @@ class TestResult {
     required this.pathBeamIds,
     this.unmetReason,
     bool? canRun,
+    this.deadEndAnchorIds = const [],
+    this.isAnchored = true,
+    this.partialBeamIds = const [],
   }) : canRun = canRun ?? passed;
 
   final bool passed;
@@ -690,6 +693,16 @@ class TestResult {
   final List<String> pathBeamIds;
   final String? unmetReason;
   final bool canRun;
+
+  /// Khi mặt đường chưa nối liền: các đầu mút cụt của mặt đường đi ra từ bờ
+  /// xuất phát (chỗ đứt cần nối tiếp). Rỗng khi đã nối liền.
+  final List<String> deadEndAnchorIds;
+
+  /// Mọi thanh kết cấu (không phải mặt đường) đều nối được tới bờ.
+  final bool isAnchored;
+
+  /// Khi chưa nối liền: các thanh mặt đường đã nối được từ bờ xuất phát.
+  final List<String> partialBeamIds;
 }
 
 class LevelProgress {

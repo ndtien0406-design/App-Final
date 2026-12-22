@@ -1,5 +1,8 @@
 // Wild West vehicle fleet: geometry budgets, mapping, animation and previews.
 // Writes docs/previews/vehicles_*.png (flutter test test/vehicles_test.dart).
+@Tags(['fast'])
+library;
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -16,6 +19,7 @@ import 'package:xuong_cau_flutter/scene/terrain_gen.dart';
 import 'package:xuong_cau_flutter/scene/vehicle_models.dart';
 import 'package:xuong_cau_flutter/scene/vehicle_render.dart';
 import 'package:xuong_cau_flutter/scene/weather.dart';
+import 'support/test_env.dart';
 
 const _cw = 560, _ch = 340;
 
@@ -155,8 +159,7 @@ Future<void> _sheet(
     _ch * rows.length,
   );
   final png = (await img.toByteData(format: ui.ImageByteFormat.png))!;
-  Directory('docs/previews').createSync(recursive: true);
-  File('docs/previews/$file').writeAsBytesSync(png.buffer.asUint8List());
+  File(previewPath(file)).writeAsBytesSync(png.buffer.asUint8List());
   img.dispose();
 }
 
@@ -363,8 +366,9 @@ void main() {
       );
       VehicleEmitter? s2;
       for (var i = 0; i < tilted.count; i++) {
-        if (tilted.items[i].kind == VehicleEmitterKind.smoke)
+        if (tilted.items[i].kind == VehicleEmitterKind.smoke) {
           s2 = tilted.items[i];
+        }
       }
       final cs = math.cos(0.3), ss = math.sin(0.3);
       final ly = sy - kVehicleLift; // local height of the stack top
@@ -597,6 +601,7 @@ void main() {
           peak = math.max(peak, rig.livePuffs);
         }
         final cap = switch (q) {
+          SceneQuality.veryLow => 3,
           SceneQuality.low => 8,
           SceneQuality.medium => 16,
           SceneQuality.high => 28,
@@ -671,7 +676,7 @@ void main() {
     (VehicleLook(VehicleModelKind.medicineTruck), 6.2, 0.0),
   ];
 
-  testWidgets('preview sheets', (tester) async {
+  testWidgets('preview sheets', tags: 'preview', (tester) async {
     await tester.runAsync(() async {
       SceneQualitySettings.current.value = SceneQuality.high;
       await _sheet('vehicles_fleet_a.png', fleet);
