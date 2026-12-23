@@ -107,10 +107,11 @@ void afterFirstFrame(BootResult boot) {
 }
 
 Future<void> _startAudio(BootResult boot) async {
-  await boot.sfx.init();
-  StartupTrace.mark('sfx');
-  await boot.music.init();
-  StartupTrace.mark('music');
+  await AudioService.configureNative();
+  await Future.wait([
+    boot.sfx.init().then((_) => StartupTrace.mark('sfx')),
+    boot.music.init().then((_) => StartupTrace.mark('music')),
+  ]);
 }
 
 /// Root widget: Wild-West splash until [boot] completes, then [XuongCauApp].

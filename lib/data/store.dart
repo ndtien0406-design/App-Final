@@ -12,7 +12,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,7 +20,6 @@ import '../core/models.dart';
 import '../scene/quality.dart';
 import '../ui/theme/motion.dart' show MotionPace;
 import 'db/legacy_migration.dart';
-import 'db/memory_backend.dart';
 import 'db/sample_profile.dart';
 import 'db/schema.dart';
 import 'db/sqlite_backend.dart';
@@ -95,12 +93,7 @@ class StatKey {
 /// Tạo backend mặc định (SQLite thật; test đổi thành bộ nhớ).
 typedef StoreBackendFactory = Future<StoreBackend> Function();
 
-Future<StoreBackend> _openDefaultBackend() async {
-  if (kIsWeb) {
-    return PrefsSnapshotBackend(await SharedPreferences.getInstance());
-  }
-  return SqliteStoreBackend.openDefault();
-}
+Future<StoreBackend> _openDefaultBackend() => SqliteStoreBackend.openDefault();
 
 class Store with WidgetsBindingObserver {
   Store._(this.backend, this._d, this._clock) {

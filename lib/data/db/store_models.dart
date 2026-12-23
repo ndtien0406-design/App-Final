@@ -1,7 +1,7 @@
 // Mô hình dữ liệu của lớp lưu trữ: mỗi lớp *Row ứng với một bảng của
 // `xuong_cau.db` (xem docs/sqlite-database.md), [StoreSnapshot] là toàn bộ dữ
 // liệu nạp một lần khi mở, [WriteBatch] là một mẻ ghi (một giao dịch), còn
-// [StoreBackend] là giao diện mà SQLite thật và bản bộ nhớ (test/web) cùng làm.
+// [StoreBackend] là giao diện mà SQLite thật và bản bộ nhớ (test) cùng làm.
 import 'dart:convert';
 
 import '../../core/models.dart';
@@ -315,70 +315,6 @@ class StoreSnapshot {
       'sample{${meta['sample_profile'] ?? ''}}',
     ].join('|');
   }
-
-  Map<String, Object?> toJson() => {
-    'meta': meta,
-    'settings': settings,
-    'progress': [for (final r in progress.values) r.toMap()],
-    'designs': [for (final r in designs.values) r.toMap()],
-    'bestSolutions': [for (final r in bestSolutions.values) r.toMap()],
-    'stats': stats,
-    'achievements': [for (final r in achievements.values) r.toMap()],
-    'quests': [for (final r in quests.values) r.toMap()],
-    'materials': materials,
-    'history': [for (final r in history) r.toMap()],
-    'tutorial': tutorial,
-    'historyTotal': historyTotal,
-  };
-
-  static StoreSnapshot fromJson(Map<String, dynamic> j) {
-    List<Map<String, Object?>> rows(String k) => [
-      for (final e in (j[k] as List? ?? const []))
-        Map<String, Object?>.from(e as Map),
-    ];
-    final s = StoreSnapshot();
-    s.meta.addAll(Map<String, String>.from(j['meta'] as Map? ?? const {}));
-    s.settings.addAll(
-      Map<String, String>.from(j['settings'] as Map? ?? const {}),
-    );
-    for (final m in rows('progress')) {
-      final r = ProgressRow.fromMap(m);
-      s.progress[r.levelId] = r;
-    }
-    for (final m in rows('designs')) {
-      final r = DesignRow.fromMap(m);
-      s.designs[r.levelId] = r;
-    }
-    for (final m in rows('bestSolutions')) {
-      final r = DesignRow.fromMap(m);
-      s.bestSolutions[r.levelId] = r;
-    }
-    if (!j.containsKey('bestSolutions')) {
-      for (final r in s.designs.values) {
-        if (r.matchesRecord(s.progress[r.levelId])) {
-          s.bestSolutions[r.levelId] = r.copy();
-        }
-      }
-    }
-    s.stats.addAll(Map<String, int>.from(j['stats'] as Map? ?? const {}));
-    for (final m in rows('achievements')) {
-      final r = AchievementRow.fromMap(m);
-      s.achievements[r.id] = r;
-    }
-    for (final m in rows('quests')) {
-      final r = QuestRow.fromMap(m);
-      s.quests[r.key] = r;
-    }
-    s.materials.addAll(
-      Map<String, int>.from(j['materials'] as Map? ?? const {}),
-    );
-    s.history.addAll(rows('history').map(PlayRecord.fromMap));
-    s.tutorial.addAll(
-      Map<String, bool>.from(j['tutorial'] as Map? ?? const {}),
-    );
-    s.historyTotal = (j['historyTotal'] as num?)?.toInt() ?? s.history.length;
-    return s;
-  }
 }
 
 /// Một mẻ ghi = một giao dịch. Khóa trùng thì giá trị sau thắng (gộp ghi).
@@ -444,10 +380,9 @@ class WriteBatch {
   }
 }
 
-/// Nơi dữ liệu thật sự nằm. SQLite cho app; bộ nhớ cho test; bản dự phòng
-/// (JSON trong shared_preferences) cho web.
+/// Backend SQLite cho ứng dụng và backend bộ nhớ cho kiểm thử.
 abstract class StoreBackend {
-  /// Tên ngắn để ghi log ("sqlite", "memory", "prefs").
+  /// Tên ngắn để ghi log ("sqlite", "memory").
   String get name;
 
   /// Thời gian gộp ghi đề nghị cho các thay đổi không gấp (âm lượng, bộ đếm).

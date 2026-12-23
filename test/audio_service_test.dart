@@ -25,6 +25,10 @@ class FakeChannel implements AudioChannel {
 
   @override
   Future<void> configure({required bool loop, required bool lowLatency}) async {
+    if (owner.configureFailures > 0) {
+      owner.configureFailures--;
+      throw StateError('audio setup failed');
+    }
     this.loop = loop;
     this.lowLatency = lowLatency;
   }
@@ -35,6 +39,11 @@ class FakeChannel implements AudioChannel {
   Future<void> setRate(double r) async => rate = r;
   @override
   Future<void> play(String a) async {
+    final failures = owner.playFailures[a] ?? 0;
+    if (failures > 0) {
+      owner.playFailures[a] = failures - 1;
+      throw StateError('audio playback failed');
+    }
     asset = a;
     assets.add(a);
     plays++;
@@ -60,6 +69,8 @@ class FakeBackend {
   final List<FakeChannel> channels = [];
   final List<String> plays = [];
   int now = 1000000;
+  int configureFailures = 0;
+  final playFailures = <String, int>{};
   FakeChannel make() {
     final c = FakeChannel(this);
     channels.add(c);
@@ -154,8 +165,11 @@ void main() {
   late MusicService music;
   late FakeTimers timers;
 
-  Future<void> boot({bool initMusic = true}) async {
-    fake = FakeBackend();
+  Future<void> boot({
+    bool initMusic = true,
+    int configureFailures = 0,
+  }) async {
+    fake = FakeBackend()..configureFailures = configureFailures;
     timers = FakeTimers();
     sfx = SfxService(
       channelFactory: fake.make,
@@ -297,6 +311,15 @@ void main() {
   });
 
   group('SfxService', () {
+    test('one broken warm player does not disable effects', () async {
+      await boot(initMusic: false, configureFailures: 1);
+      expect(sfx.ready, isTrue);
+      expect(fake.channels.first.disposed, isTrue);
+      sfx.tap();
+      await settle();
+      expect(fake.plays.single, startsWith('sfx/ui_tap_'));
+    });
+
     test('plays variants from a bounded pool', () async {
       await boot(initMusic: false);
       expect(sfx.ready, isTrue);
@@ -611,6 +634,23 @@ void main() {
   });
 
   group('MusicService', () {
+    testWidgets('retries music when the first native play fails', (tester) async {
+      // rootBundle and binary asset loading need the real event loop.
+      await tester.runAsync(boot);
+      const asset = 'music/menu_settlement.ogg';
+      fake.playFailures[asset] = 1;
+      music.setScene(MusicScene.menu);
+      await tester.pump();
+      expect(fake.byAsset(asset), isNull);
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+      expect(fake.byAsset(asset)?.playing, isTrue);
+      expect(fake.count(asset), 1);
+      music.release();
+      sfx.release();
+    });
+
     test('menu music + ambience fade in through live players', () async {
       await boot();
       music.setVolume(1.0);

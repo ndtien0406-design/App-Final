@@ -2,7 +2,7 @@
 
 Âm thanh gồm 3 phần: `SfxService` (hiệu ứng một lần + vòng lặp xe), `MusicService` (nhạc nền + âm môi trường, hoà chéo, ducking) và
 `AudioService` (cổng tĩnh cho code không giữ view-model, ví dụ `quarry_scene.dart`). Mọi lời gọi đều **an toàn khi không có plugin/chưa `init`**
-(test, web): không ném lỗi, không tạo player, không tạo `Timer`.
+(kiểm thử hoặc thiếu plugin native): không ném lỗi, không tạo player, không tạo `Timer`.
 
 Mã nguồn/giấy phép từng file: `docs/CREDITS.md` (gốc repo). Tài nguyên: `assets/music/*` (nhạc + lớp môi trường lặp), `assets/sfx/*` (+ `manifest.json`).
 
@@ -99,7 +99,8 @@ Giới hạn player: tối đa 3 player nhạc + 7 lớp môi trường (`MusicS
 
 ## 4. Vòng đời
 
-* `main.dart` đã gọi `sfx.init()` / `music.init()`. `init` thất bại (không có plugin) → mọi thứ im lặng, `ready == false`.
+* Sau khung hình đầu, `main.dart` cấu hình phiên âm thanh native rồi khởi tạo nhạc và hiệu ứng song song. Hiệu ứng Android thử lại bằng MediaPlayer nếu SoundPool gặp lỗi. Mỗi lớp nhạc đang cần phát tự thử lại một lần sau 5 giây khi khởi chạy thất bại.
+* Lỗi âm thanh được ghi với tiền tố `[audio]`. Chạy `flutter run -d <device-id> --dart-define=XC_AUDIO_TRACE=true` để thấy cả các lần phát thành công. Trên bản cài mới, mở menu để kiểm tra nhạc rồi bấm một nút để kiểm tra hiệu ứng.
 * Tự tạm dừng khi app xuống nền (`paused/hidden/detached`; `inactive` không tạm dừng) và tiếp tục khi quay lại — qua `WidgetsBindingObserver` nội bộ; `app_shell.dart`
   đang gọi `pause()/resume()` cũng vẫn hợp lệ (idempotent).
 * `release()` dọn mọi player, huỷ mọi timer, gỡ đăng ký khỏi `AudioService`. Sau `release` mọi lời gọi là no-op.

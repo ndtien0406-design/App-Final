@@ -96,7 +96,7 @@ Ngoài ra `saveDesign` 90 thanh ≈ 0.8 ms (JIT) từng được gọi **sau m�
 
 * Phân tích toàn cục (stress + gợi ý giằng) chạy nền bằng `compute` (`analysis_job.dart`, `BackgroundRunner`):
   mỗi lần một job, có hàng đợi + debounce khi đang kéo/sửa, bộ đếm thế hệ để huỷ/loại kết quả cũ; kết quả cũ vẫn được
-  hiển thị tạm trong lúc chờ. Web (`kIsWeb`) và test (`test/flutter_test_config.dart`) → chạy đồng bộ.
+  hiển thị tạm trong lúc chờ. Kiểm thử dùng cấu hình đồng bộ trong `test/flutter_test_config.dart`.
 * Lưu nháp có debounce 450 ms (`_queueSave/_flushSave`), **flush khi** rời màn, chọn màn khác, hoàn thành, `dispose`.
 * Lịch sử undo giới hạn `kUndoDepth = 200`; snapshot chỉ chứa neo tự do và dùng chung object `Anchor` (intern); xả
   toàn bộ (history, pool, stress, gợi ý, cache) khi rời màn chơi.

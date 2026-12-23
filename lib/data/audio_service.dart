@@ -6,7 +6,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugPrint, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
@@ -77,78 +78,84 @@ abstract interface class ReleasableChannel {
   Future<void> release();
 }
 
-/// Wraps an [AudioPlayer] without audioplayers' per-frame position updater.
-/// That updater runs a Ticker on every vsync while a player is playing, which
-/// kept the whole UI rendering at 60 FPS even when nothing on screen changed.
-/// The game never reads playback positions.
+final _reportedAudioFailures = <String>{};
+const _traceAudio = bool.fromEnvironment('XC_AUDIO_TRACE');
+
+void _reportAudioFailure(String operation, Object error, {String? asset}) {
+  final detail = asset == null ? operation : '$operation ($asset)';
+  if (_reportedAudioFailures.add(detail)) {
+    debugPrint('[audio] $detail: $error');
+  }
+}
+
+/// Wraps an [AudioPlayer] without its per-frame position updater.
 class _PlayerChannel implements AudioChannel, ReleasableChannel {
   _PlayerChannel() : _p = (AudioPlayer()..positionUpdater = null);
   final AudioPlayer _p;
+  bool _lowLatency = false;
+  String? _asset;
 
   @override
   Future<void> configure({required bool loop, required bool lowLatency}) async {
-    try {
-      await _p.setPlayerMode(
-        lowLatency ? PlayerMode.lowLatency : PlayerMode.mediaPlayer,
-      );
-      await _p.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
-    } catch (_) {}
-  }
-
-  @override
-  Future<void> setVolume(double volume) async {
-    try {
-      await _p.setVolume(volume);
-    } catch (_) {}
-  }
-
-  @override
-  Future<void> setRate(double rate) async {
-    try {
-      await _p.setPlaybackRate(rate);
-    } catch (_) {}
+    _lowLatency = lowLatency && defaultTargetPlatform == TargetPlatform.android;
+    if (_lowLatency) {
+      try {
+        await _p.setPlayerMode(PlayerMode.lowLatency);
+      } catch (error) {
+        _reportAudioFailure('SoundPool setup', error);
+        await _p.setPlayerMode(PlayerMode.mediaPlayer);
+        _lowLatency = false;
+      }
+    }
+    await _p.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
   }
 
   @override
   Future<void> play(String asset) async {
+    _asset = asset;
     try {
       await _p.play(AssetSource(asset));
-    } catch (_) {}
-  }
-
-  @override
-  Future<void> pause() async {
-    try {
-      await _p.pause();
-    } catch (_) {}
-  }
-
-  @override
-  Future<void> resume() async {
-    try {
-      await _p.resume();
-    } catch (_) {}
-  }
-
-  @override
-  Future<void> stop() async {
-    try {
-      await _p.stop();
-    } catch (_) {}
-  }
-
-  @override
-  Future<void> release() async {
-    try {
+    } catch (error) {
+      if (!_lowLatency) rethrow;
+      _reportAudioFailure('SoundPool playback, retrying with MediaPlayer',
+          error, asset: asset);
       await _p.release();
-    } catch (_) {}
+      await _p.setPlayerMode(PlayerMode.mediaPlayer);
+      _lowLatency = false;
+      await _p.play(AssetSource(asset));
+    }
+    if (_traceAudio) debugPrint('[audio] started $asset');
   }
 
   @override
-  Future<void> dispose() async {
+  Future<void> setVolume(double volume) =>
+      _bestEffort('set volume', () => _p.setVolume(volume));
+
+  @override
+  Future<void> setRate(double rate) =>
+      _bestEffort('set rate', () => _p.setPlaybackRate(rate));
+
+  @override
+  Future<void> pause() => _bestEffort('pause', _p.pause);
+
+  @override
+  Future<void> resume() => _p.resume();
+
+  @override
+  Future<void> stop() => _bestEffort('stop', _p.stop);
+
+  @override
+  Future<void> release() => _bestEffort('release source', _p.release);
+
+  @override
+  Future<void> dispose() => _bestEffort('dispose player', _p.dispose);
+
+  Future<void> _bestEffort(String operation, Future<void> Function() run) async {
     try {
-      await _p.dispose();
-    } catch (_) {}
+      await run();
+    } catch (error) {
+      _reportAudioFailure(operation, error, asset: _asset);
+    }
   }
 }
 
@@ -207,7 +214,7 @@ String _nameOf(Object? raw) {
 /// Static entry point for code that has no reference to the view model
 /// (e.g. the 3D scene). Services register themselves on construction and
 /// unregister on release, so every call is a harmless no-op when audio is
-/// unavailable (tests, web, plugin missing).
+/// unavailable (tests or missing native plugin).
 class AudioService {
   AudioService._();
 
@@ -294,6 +301,26 @@ class AudioService {
   // ---- app lifecycle (pause when backgrounded) ----
   static final _LifecycleBridge _bridge = _LifecycleBridge();
   static bool _attached = false;
+
+  /// Apply native session settings once, before either mixer creates players.
+  /// The plugin's defaults remain usable if setup is rejected or times out.
+  static Future<void> configureNative() async {
+    try {
+      await AudioPlayer.global.setAudioContext(
+        AudioContext(
+          android: const AudioContextAndroid(
+            isSpeakerphoneOn: false,
+            stayAwake: false,
+            contentType: AndroidContentType.sonification,
+            usageType: AndroidUsageType.game,
+            audioFocus: AndroidAudioFocus.none,
+          ),
+        ),
+      ).timeout(const Duration(seconds: 3));
+    } catch (error) {
+      _reportAudioFailure('configure native session', error);
+    }
+  }
 
   static void _attach() {
     if (_attached) return;
@@ -388,8 +415,7 @@ class SfxService {
     AudioChannelFactory? channelFactory,
     int Function()? clock,
     Timer Function(Duration, void Function())? timerFactory,
-  }) : _custom = channelFactory != null,
-       _factory = channelFactory ?? _defaultChannel,
+  }) : _factory = channelFactory ?? _defaultChannel,
        _clock = clock ?? _wallClock,
        _timer = timerFactory ?? Timer.new {
     AudioService.sfx = this;
@@ -412,7 +438,6 @@ class SfxService {
   ];
 
   static const int _poolSize = 10;
-  final bool _custom;
   final AudioChannelFactory _factory;
   final int Function() _clock;
   final Timer Function(Duration, void Function()) _timer;
@@ -503,41 +528,27 @@ class SfxService {
 
   Future<void> init() async {
     if (_released || _ready) return;
-    if (!_custom) {
-      try {
-        await AudioPlayer.global.setAudioContext(
-          AudioContext(
-            android: const AudioContextAndroid(
-              isSpeakerphoneOn: false,
-              stayAwake: false,
-              contentType: AndroidContentType.sonification,
-              usageType: AndroidUsageType.game,
-              audioFocus: AndroidAudioFocus.none,
-            ),
-          ),
-        );
-      } catch (_) {
-        // Plugin missing (tests / unsupported platform): stay silent.
-        _ready = false;
-        return;
-      }
-    }
     try {
       final raw = await rootBundle.loadString('assets/sfx/manifest.json');
       loadManifest(raw);
-      // Only a few warm players now; the rest are created when sounds overlap.
-      for (var i = 0; i < math.min(_warmPlayers, _poolCap); i++) {
-        await _ensureSlot(i);
-      }
-      if (_released) {
-        _disposePool();
-        return;
-      }
-      _ready = true;
-      AudioService._attach();
-    } catch (_) {
-      _ready = false;
+    } catch (error) {
+      _reportAudioFailure('load manifest', error, asset: 'sfx/manifest.json');
+      return;
     }
+    if (_released) return;
+    // A failed warm-up should not disable the pool. It can try that slot again
+    // on the next sound, and other slots can already handle playback.
+    for (var i = 0; i < math.min(_warmPlayers, _poolCap); i++) {
+      if (_released) return;
+      try {
+        await _ensureSlot(i);
+      } catch (error) {
+        _reportAudioFailure('warm up SFX', error);
+      }
+    }
+    if (_released) return;
+    _ready = true;
+    AudioService._attach();
   }
 
   /// Parses `assets/sfx/manifest.json` into cue banks (`name_N.ext`).
@@ -587,7 +598,12 @@ class SfxService {
     final p = existing ?? (_pool[slot] = _factory());
     if (!_slotConfigured[slot]) {
       _slotConfigured[slot] = true;
-      await p.configure(loop: false, lowLatency: true);
+      try {
+        await p.configure(loop: false, lowLatency: true);
+      } catch (_) {
+        if (identical(_pool[slot], p)) _disposeSlot(slot);
+        rethrow;
+      }
     }
     return p;
   }
@@ -778,7 +794,9 @@ class SfxService {
           if (!_released && _slotEnd[slot] <= _now) _releaseSlot(slot);
         });
       }
-    } catch (_) {}
+    } catch (error) {
+      if (!_released) _reportAudioFailure('play SFX', error, asset: asset);
+    }
   }
 
   /// Plays any cue by name (first-come variant rotation, default limiter).
@@ -1343,8 +1361,8 @@ class SfxService {
           (v) => _engineVol = v,
         );
         if (_currentEngineAsset != asset) {
-          _currentEngineAsset = asset;
           await engine.play(asset);
+          _currentEngineAsset = asset;
         }
       } else if (_engine != null && _currentEngineAsset != null) {
         await _engine!.stop();
@@ -1371,15 +1389,24 @@ class SfxService {
           (v) => _rollVol = v,
         );
         if (_currentRollAsset != rollAsset) {
-          _currentRollAsset = rollAsset;
           await roll.play(rollAsset);
+          _currentRollAsset = rollAsset;
         }
       } else if (_roll != null && _currentRollAsset != null) {
         await _roll!.stop();
         _currentRollAsset = null;
       }
 
-    } catch (_) {}
+    } catch (error) {
+      if (!_released) {
+        _reportAudioFailure('play vehicle audio', error);
+        final engine = _engine, roll = _roll;
+        _engine = _roll = null;
+        _currentEngineAsset = _currentRollAsset = null;
+        if (engine != null) unawaited(engine.dispose());
+        if (roll != null) unawaited(roll.dispose());
+      }
+    }
   }
 
   void stopLoops() {
@@ -1452,7 +1479,8 @@ class _Voice {
   bool paused = false;
   double applied = -1;
   int idleSince = -1;
-  int failedAt = -1000000;
+  int failures = 0;
+  Timer? retry;
 }
 
 /// One row of the weather mix table ([MusicService.mixDay] …).
@@ -2100,7 +2128,9 @@ class MusicService {
       if (wanted) {
         v.idleSince = -1;
         if (play) _ensurePlaying(v);
-      } else if (v.channel != null && v.idleSince < 0) {
+      } else {
+        _resetRetry(v);
+        if (v.channel == null || v.idleSince >= 0) continue;
         v.idleSince = _clock();
         if (v.playing && !v.paused) {
           v.paused = true;
@@ -2159,12 +2189,10 @@ class MusicService {
       _all.where((v) => v.bus == bus && v.channel != null).length;
 
   void _ensurePlaying(_Voice v) {
-    if (v.starting || _t - v.failedAt < 5000) return;
-    if (v.channel != null && v.playing) {
-      if (v.paused) {
-        v.paused = false;
-        unawaited(v.channel!.resume());
-      }
+    if (v.starting || v.retry != null || v.failures >= 2) return;
+    final existing = v.channel;
+    if (existing != null && v.playing) {
+      if (v.paused) unawaited(_resumeVoice(v, existing));
       return;
     }
     final cap = v.bus == _Bus.music ? _tier.musicVoices : _tier.ambienceVoices;
@@ -2187,6 +2215,37 @@ class MusicService {
     unawaited(_start(v));
   }
 
+  Future<void> _resumeVoice(_Voice v, AudioChannel channel) async {
+    v.starting = true;
+    v.paused = false;
+    try {
+      await channel.resume();
+    } catch (error) {
+      if (identical(v.channel, channel)) _retryVoice(v, 'resume music', error);
+    } finally {
+      v.starting = false;
+    }
+  }
+
+  void _resetRetry(_Voice voice) {
+    voice.retry?.cancel();
+    voice.retry = null;
+    voice.failures = 0;
+  }
+
+  void _retryVoice(_Voice voice, String operation, Object error) {
+    if (_released) return;
+    _reportAudioFailure(operation, error, asset: voice.asset);
+    _disposeVoice(voice);
+    if (!_shouldPlay || voice.target <= 0) return;
+    if (++voice.failures == 1) {
+      voice.retry = Timer(const Duration(seconds: 5), () {
+        voice.retry = null;
+        if (_shouldPlay && voice.target > 0) _wake();
+      });
+    }
+  }
+
   Future<void> _start(_Voice v) async {
     v.starting = true;
     try {
@@ -2199,6 +2258,8 @@ class MusicService {
         return;
       }
       await ch.play(v.asset);
+      if (_released) return;
+      v.failures = 0;
       v.playing = true;
       v.paused = false;
       v.applied = 0;
@@ -2206,9 +2267,8 @@ class MusicService {
         v.paused = true;
         await ch.pause();
       }
-    } catch (_) {
-      v.failedAt = _t;
-      _disposeVoice(v);
+    } catch (error) {
+      _retryVoice(v, 'start music or ambience', error);
     } finally {
       v.starting = false;
     }
@@ -2257,6 +2317,7 @@ class MusicService {
         _lifeTimer?.cancel();
         _lifeTimer = null;
         for (final v in _all) {
+          _resetRetry(v);
           final ch = v.channel;
           if (ch != null && v.playing && !v.paused) {
             v.paused = true;
@@ -2365,6 +2426,7 @@ class MusicService {
     _gcTimer?.cancel();
     _ticker = _lifeTimer = _gcTimer = null;
     for (final v in _all) {
+      _resetRetry(v);
       _disposeVoice(v);
     }
     if (identical(_sfx._music, this)) _sfx._music = null;

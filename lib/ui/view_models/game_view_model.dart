@@ -448,7 +448,7 @@ class GameViewModel extends ChangeNotifier {
       _braceMaterial ?? BridgeMaterial.wood,
     );
     if (!BackgroundRunner.enabled) {
-      // Đồng bộ (web / test): tính ngay trên luồng chính.
+      // Đồng bộ trong kiểm thử: tính ngay trên luồng chính.
       _applyAnalysis(computeAnalysis(request));
       return;
     }

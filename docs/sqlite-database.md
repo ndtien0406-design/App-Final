@@ -1,6 +1,6 @@
 # Lưu trữ cục bộ của Xưởng Cầu
 
-Bản Flutter dùng `sqflite` trên Android và iOS. Mỗi bản cài có một tệp `xuong_cau.db` trong thư mục cơ sở dữ liệu của ứng dụng. Test Windows dùng SQLite thật qua `sqflite_common_ffi`. Web lưu một bản chụp JSON bằng SharedPreferences.
+Bản Flutter dùng `sqflite` trên Android và iOS. Mỗi bản cài có một tệp `xuong_cau.db` trong thư mục cơ sở dữ liệu của ứng dụng. Test Windows dùng SQLite thật qua `sqflite_common_ffi`.
 
 ![Sơ đồ bảng SQLite ở phiên bản 1](images/sqlite-er.png)
 

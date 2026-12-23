@@ -87,11 +87,11 @@ Nay:
    animation; đồng thời làm ấm 2 họ phông). Native `launch_background.xml` cùng màu `#2F241C` → không còn nháy trắng.
 2. `bootGame()` chạy **song song**: orientation + UI mode, `Store.open()`, `DepthRasterizer.initialize()`; rồi dựng `GameViewModel`.
 3. Ứng dụng thật thay màn khởi động. Sau khung hình đầu của nó (`afterFirstFrame`): cài `MemoryPressure`, `PerfHarness.start`, rồi mới khởi tạo
-   âm thanh (`sfx.init()` → `music.init()`), không còn nằm trên đường găng. Nhạc menu vào ngay khi `music.init()` xong (`setScene(menu)` đã đặt sẵn).
+   phiên âm thanh native và chạy `sfx.init()` cùng `music.init()` song song, ngoài đường găng. Nhạc menu vào ngay khi `music.init()` xong (`setScene(menu)` đã đặt sẵn).
 4. Vẫn `await` shader bundle trước khi hiện app thật (cảnh 3D dùng `DepthRasterizer.available` mỗi khung; thiếu thì rơi về đường vẽ CPU).
 
 Đo: `StartupTrace` ghi `[startup] +NNNms nhãn` (debug/profile; release thêm `--dart-define=XC_STARTUP=true`):
-`binding → splash → store → game → gpu → chrome → app-frame → interactive → sfx → music`. Đọc bằng `flutter run --profile` hoặc
+`binding → splash → store → game → gpu → chrome → app-frame → interactive → sfx/music`. Đọc bằng `flutter run --profile` hoặc
 `adb logcat -s flutter | findstr startup`. Chưa có số đo trên máy thật (không build/cài theo quy định).
 Test: `test/startup_perf_test.dart` (`bootGame` < 3 s và không tạo player âm thanh; splash hiện trước, được thay bằng app, `onFirstFrame` gọi đúng một lần).
 

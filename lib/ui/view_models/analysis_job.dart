@@ -1,8 +1,7 @@
 // Việc nặng chạy nền: phân tích điểm yếu (ứng suất tĩnh) + gợi ý chống chéo.
 //
-// Trên điện thoại (Android/iOS/desktop) chạy ở isolate riêng qua `compute` nên
-// kéo thả không bị giật; trên web (không có isolate) và trong test thì chạy
-// ngay trên luồng chính (đồng bộ, xác định) — xem [BackgroundRunner.enabled].
+// Android và iOS chạy ở isolate riêng qua `compute`. Các bài kiểm thử có
+// thể chạy đồng bộ trên luồng chính qua [BackgroundRunner.enabled].
 import 'package:flutter/foundation.dart';
 
 import '../../core/api.dart';
@@ -42,9 +41,9 @@ AnalysisResult computeAnalysis(AnalysisRequest r) {
 class BackgroundRunner {
   const BackgroundRunner._();
 
-  /// Bật chạy nền bằng isolate. Mặc định tắt trên web; test đặt false (xem
+  /// Bật chạy nền bằng isolate. Test đặt false (xem
   /// `test/flutter_test_config.dart`) để kết quả đồng bộ và xác định.
-  static bool enabled = !kIsWeb;
+  static bool enabled = true;
 
   /// Chạy [task] trên isolate nền (hoặc trực tiếp khi [enabled] = false).
   static Future<R> run<A, R>(R Function(A) task, A arg) async {
