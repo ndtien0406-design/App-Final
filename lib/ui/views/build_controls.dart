@@ -2,11 +2,8 @@
 // chạy thử: tốc độ, tạm dừng, tua, camera).
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import '../../core/api.dart';
-import '../../scene/build_camera.dart';
-import '../../data/tutorial_store.dart';
 import '../../scene/quarry_scene.dart';
 import '../theme/western_hud_widgets.dart';
 import '../theme/western_theme.dart';
@@ -15,621 +12,112 @@ import 'build_overlay.dart' show stressColor;
 import 'tutorial_overlay.dart';
 import 'view_angle_control.dart';
 
-const double _cell = 50.0; // ô công cụ: nút 48dp + 1dp đệm mỗi bên
-const double _strapPad = 4.0;
+/// Chiều rộng cột công cụ gồm nút 48dp và đệm 4dp mỗi bên.
+const double kBuildToolRailWidth = kTouch + 8;
 
-/// Chiều cao ước lượng của cụm góc nhìn khi mở (để xếp vị trí).
-const double kViewAngleControlHeight = 196;
-const int _rows = 5; // số hàng của bảng công cụ (hai cột)
-
-/// Chiều cao / rộng bảng công cụ khi mở (hai cột x năm hàng, ô cuối là nút thu bảng).
-const double kRailExpandedWidth = 2 * _cell + 2 * _strapPad;
-const double kRailExpandedHeight = 5 * _cell + 2 * _strapPad;
-const double kRailCollapsedSize = _cell + 2 * _strapPad;
-
-class _ToolDef {
-  const _ToolDef({
-    required this.id,
-    required this.icon,
-    required this.label,
-    required this.hint,
-    required this.onTap,
-    this.selected = false,
-    this.enabled = true,
-    this.toggle = false,
-    this.onDisabledTap,
-  });
-
-  final String id;
-  final WesternIconId icon;
-  final String label;
-
-  /// Một câu ngắn hiện khi giữ lâu vào nút.
-  final String hint;
-  final VoidCallback onTap;
-  final bool selected;
-  final bool enabled;
-
-  /// Công cụ bật/tắt (khác với chế độ chọn một trong nhiều).
-  final bool toggle;
-  final VoidCallback? onDisabledTap;
-}
-
-class _TipText {
-  const _TipText(this.title, this.body, this.toolId);
-  final String title;
-  final String body;
-  final String toolId;
-}
-
-const Map<ToolTipId, _TipText> _tipTexts = {
-  ToolTipId.multiSelect: _TipText(
-    'Chọn nhiều',
-    'Chạm từng thanh hoặc kéo một khung quanh nhiều thanh, rồi đổi vật liệu, nhân đôi hay xóa cả nhóm.',
-    'select',
-  ),
-  ToolTipId.symmetry: _TipText(
-    'Đối xứng',
-    'Cậu chỉ cần xây nửa cầu, nửa kia tự hiện qua bên trục giữa. Bấm lần nữa để tắt.',
-    'symmetry',
-  ),
-  ToolTipId.autoBrace: _TipText(
-    'Chống chéo',
-    'Máy tìm ô vuông còn lỏng rồi thêm thanh chéo, dừng khi hết túi tiền. Hoàn tác được nghen.',
-    'brace',
-  ),
-  ToolTipId.analysis: _TipText(
-    'Phân tích điểm yếu',
-    'Thanh xanh khỏe, vàng đang gắng sức, đỏ sắp gãy. Gia cố chỗ đỏ trước khi chạy thử.',
-    'analysis',
-  ),
-  ToolTipId.snap: _TipText(
-    'Hút điểm',
-    'Thanh tự bắt vào lưới, góc đẹp và khớp gần. Tắt đi khi muốn đặt tự do.',
-    'snap',
-  ),
-};
-
-/// Bảng công cụ bên trái: hai cột chọn nhiều / dời / tháo / hút điểm và đối
-/// xứng / phân tích / chống chéo / về khung. Nút đủ 48dp, nút đang bật có
-/// viền đồng + chấm sáng, giữ lâu hiện nhãn, thu gọn được thành một nút.
 class BuildToolRail extends StatefulWidget {
-  const BuildToolRail({
-    super.key,
-    required this.game,
-    this.autoCollapse = false,
-    this.forceExpanded = false,
-  });
+  const BuildToolRail({super.key, required this.game});
+
   final GameViewModel game;
-
-  /// Mặc định thu gọn (khi bảng mở sẽ che vùng xây), trừ khi người chơi đã chọn.
-  final bool autoCollapse;
-
-  /// Buộc mở (hướng dẫn đang chỉ vào một công cụ).
-  final bool forceExpanded;
 
   @override
   State<BuildToolRail> createState() => _BuildToolRailState();
 }
 
 class _BuildToolRailState extends State<BuildToolRail> {
-  String? _hintId;
-  Timer? _hintTimer;
   bool _viewOpen = false;
   Timer? _viewTimer;
 
-  GameViewModel get _game => widget.game;
+  void _restartViewTimer() {
+    _viewTimer?.cancel();
+    if (!_viewOpen) return;
+    _viewTimer = Timer(const Duration(seconds: 9), () {
+      setState(() => _viewOpen = false);
+    });
+  }
 
   @override
   void initState() {
     super.initState();
-    _game.tutorial.addListener(_changed);
-    _game.tutorialStore.addListener(_changed);
-    _game.pointer.camera.addListener(_viewTouched);
+    widget.game.pointer.camera.addListener(_restartViewTimer);
+  }
+
+  @override
+  void didUpdateWidget(covariant BuildToolRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldCamera = oldWidget.game.pointer.camera;
+    final camera = widget.game.pointer.camera;
+    if (oldCamera != camera) {
+      oldCamera.removeListener(_restartViewTimer);
+      camera.addListener(_restartViewTimer);
+    }
   }
 
   @override
   void dispose() {
-    _hintTimer?.cancel();
     _viewTimer?.cancel();
-    _game.pointer.camera.removeListener(_viewTouched);
-    _game.tutorial.removeListener(_changed);
-    _game.tutorialStore.removeListener(_changed);
+    widget.game.pointer.camera.removeListener(_restartViewTimer);
     super.dispose();
   }
 
-  void _changed() {
-    if (mounted) setState(() {});
+  void _toggleView() {
+    setState(() => _viewOpen = !_viewOpen);
+    _restartViewTimer();
+    if (_viewOpen) widget.game.noteViewPanelOpened();
+    widget.game.sfx.tick();
   }
 
-  bool get _collapsed =>
-      !widget.forceExpanded &&
-      _game.tutorial.tip == null &&
-      (_game.tutorialStore.railCollapsed ?? widget.autoCollapse);
-
-  void _setCollapsed(bool v) {
-    _game.sfx.tick();
-    _hintId = null;
-    _game.tutorialStore.railCollapsed = v;
-    if (_game.tutorialStore.railCollapsed != v) {
-      // Kho chưa nạp xong: chỉ đổi tạm thời trên màn hình.
-      setState(() {});
-    }
-  }
-
-  void _setViewOpen(bool v) {
-    _viewTimer?.cancel();
-    if (v) {
-      _viewTimer = Timer(const Duration(seconds: 9), () {
-        if (mounted && _viewOpen) setState(() => _viewOpen = false);
-      });
-      _game.noteViewPanelOpened();
-    }
-    setState(() => _viewOpen = v);
-    _game.sfx.tick();
-  }
-
-  // Người chơi đang chỉnh góc nhìn: giữ cụm mở thêm một lúc.
-  void _viewTouched() {
-    if (!_viewOpen || !mounted) return;
-    _viewTimer?.cancel();
-    _viewTimer = Timer(const Duration(seconds: 9), () {
-      if (mounted && _viewOpen) setState(() => _viewOpen = false);
-    });
-  }
-
-  void _showHint(String id) {
-    _hintTimer?.cancel();
-    setState(() => _hintId = id);
-    _hintTimer = Timer(const Duration(milliseconds: 2600), () {
-      if (mounted) setState(() => _hintId = null);
-    });
-  }
-
-  List<_ToolDef> _defs() {
-    final game = _game;
+  void _toggleDelete() {
+    final game = widget.game;
     final pointer = game.pointer;
-    final tool = pointer.tool;
-
-    void pick(EditToolMode mode, String hint) {
-      final next = tool == mode ? EditToolMode.build : mode;
+    final deleting = pointer.tool == EditToolMode.delete;
       pointer.reset();
-      pointer.tool = next;
-      if (next == EditToolMode.build) {
-        game.setMessage('');
-      } else {
-        game.setMessage(hint);
-        if (next == EditToolMode.select) {
-          game.tutorial.offerTip(ToolTipId.multiSelect);
-        }
-      }
+    pointer.tool = deleting ? EditToolMode.build : EditToolMode.delete;
+    game.setMessage(deleting ? '' : 'Chạm vào thanh muốn tháo.');
       game.sfx.tick();
-    }
-
-    final cam = pointer.camera;
-    return [
-      _ToolDef(
-        id: 'select',
-        icon: WesternIconId.checkBox,
-        label: 'Chọn nhiều',
-        hint: 'Chạm hoặc kéo khung để chọn nhiều thanh rồi đổi, chép, xóa.',
-        onTap: () => pick(
-          EditToolMode.select,
-          'Chạm để chọn, kéo khung để chọn nhiều thanh.',
-        ),
-        selected: tool == EditToolMode.select,
-      ),
-      _ToolDef(
-        id: 'move',
-        icon: WesternIconId.openWith,
-        label: 'Dời khớp',
-        hint: 'Kéo khớp sang chỗ khác, thanh nối co giãn theo.',
-        onTap: () => pick(
-          EditToolMode.move,
-          'Kéo khớp qua chỗ khác, thanh nối sẽ co giãn theo.',
-        ),
-        selected: tool == EditToolMode.move,
-      ),
-      _ToolDef(
-        id: 'delete',
-        icon: tool == EditToolMode.delete
-            ? WesternIconId.check
-            : WesternIconId.delete,
-        label: tool == EditToolMode.delete ? 'Xong tháo dầm' : 'Tháo dầm',
-        hint: 'Chạm hoặc vuốt ngang qua các thanh để tháo.',
-        onTap: () => pick(
-          EditToolMode.delete,
-          'Chạm hoặc vuốt ngang qua các thanh để tháo.',
-        ),
-        selected: tool == EditToolMode.delete,
-      ),
-      _ToolDef(
-        id: 'snap',
-        icon: WesternIconId.straighten,
-        label: 'Hút điểm',
-        hint: 'Bắt dính vào lưới, góc tròn và khớp gần.',
-        onTap: game.toggleSnapAssist,
-        selected: game.snapAssist,
-        toggle: true,
-      ),
-      _ToolDef(
-        id: 'symmetry',
-        icon: WesternIconId.flip,
-        label: 'Đối xứng',
-        hint: 'Xây một nửa cầu, nửa kia tự phản chiếu qua trục giữa.',
-        onTap: game.toggleSymmetry,
-        selected: game.symmetry,
-        toggle: true,
-      ),
-      _ToolDef(
-        id: 'analysis',
-        icon: WesternIconId.science,
-        label: 'Phân tích điểm yếu',
-        hint: 'Tô màu từng thanh: càng đỏ càng dễ gãy.',
-        onTap: game.toggleAnalysis,
-        selected: game.analysis,
-        toggle: true,
-      ),
-      _ToolDef(
-        id: 'brace',
-        icon: WesternIconId.accountTree,
-        label: 'Chống chéo',
-        hint: 'Tự thêm thanh chéo cho các ô vuông còn lỏng.',
-        onTap: game.autoBrace,
-        enabled: game.beams.isNotEmpty,
-        onDisabledTap: () => game.setMessage(
-          'Xây vài thanh trước rồi mới chống chéo được nghen.',
-        ),
-      ),
-      _ToolDef(
-        id: 'view',
-        icon: WesternIconId.videocam,
-        label: 'Góc nhìn',
-        hint: 'Đổi góc nhìn: 2D vuông góc, 3D nghiêng, xéo hoặc kéo để xoay.',
-        onTap: () => _setViewOpen(!_viewOpen),
-        selected: _viewOpen,
-        toggle: true,
-      ),
-      _ToolDef(
-        id: 'camera',
-        icon: WesternIconId.scale,
-        label: 'Về khung mặc định',
-        hint: 'Đặt lại góc nhìn sau khi phóng to hoặc kéo cảnh.',
-        onTap: cam.reset,
-        enabled: !cam.isDefault,
-      ),
-    ];
-  }
-
-  Widget _cellFor(_ToolDef d) {
-    return TutorialSpot(
-      id: 'tool-${d.id}',
-      child: _ToolCell(def: d, onHold: () => _showHint(d.id)),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final defs = _defs();
-    final collapsed = _collapsed;
-    final tip = _game.tutorial.tip;
-    final tipText = tip == null ? null : _tipTexts[tip];
-
-    final tool = _game.pointer.tool;
-    final anyOn =
-        _game.symmetry || _game.analysis || tool != EditToolMode.build;
-    _ToolDef? activeMode;
-    for (final d in defs) {
-      if (d.selected && !d.toggle) activeMode = d;
-    }
-
-    Widget strap;
-    if (collapsed) {
-      final shown = activeMode;
-      strap = ToolbeltStrap(
-        child: SizedBox(
-          width: _cell,
-          height: _cell,
-          child: TutorialSpot(
-            id: 'rail-handle',
-            child: _ToolCell(
-              def: _ToolDef(
-                id: 'handle',
-                icon: shown?.icon ?? WesternIconId.build,
-                label: 'Mở bảng công cụ',
-                hint: 'Mở bảng công cụ xây cầu.',
-                onTap: () => _setCollapsed(false),
-                selected: anyOn,
-              ),
-              onHold: () => _showHint('handle'),
-            ),
-          ),
-        ),
-      );
-    } else {
-      strap = ToolbeltStrap(
-        child: _CameraDefaultBuilder(
-          camera: _game.pointer.camera,
-          builder: (context) => Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [for (final d in defs.take(_rows)) _cellFor(d)],
-              ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final d in defs.skip(_rows)) _cellFor(d),
-                  // Ô cuối: thu gọn bảng về một nút.
-                  _cellFor(
-                    _ToolDef(
-                      id: 'collapse',
-                      icon: WesternIconId.arrowBack,
-                      label: 'Thu bảng công cụ',
-                      hint: 'Thu bảng về một nút nhỏ cho rộng chỗ xây.',
-                      onTap: () => _setCollapsed(true),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // Bong bóng: thẻ gợi ý lần đầu (có nút "Hiểu rồi") hoặc nhãn giữ lâu.
-    Widget? bubble;
-    String? anchorTool;
-    var estimate = 80.0;
-    if (tipText != null && !collapsed) {
-      anchorTool = tipText.toolId;
-      estimate = 170.0;
-      bubble = _ToolBubble(
-        title: tipText.title,
-        body: tipText.body,
-        isTip: true,
-        onDismiss: _game.tutorial.dismissTip,
-      );
-    } else if (_hintId != null) {
-      final id = _hintId!;
-      final d = defs.where((x) => x.id == id).firstOrNull;
-      anchorTool = collapsed ? 'handle' : id;
-      final label = d?.label ?? 'Công cụ';
-      final state = d == null
-          ? ''
-          : (d.toggle ? (d.selected ? ' · đang bật' : ' · đang tắt') : '');
-      bubble = _ToolBubble(
-        title: '$label$state',
-        body: d?.hint ?? '',
-        isTip: false,
-      );
-    }
-
-    if (bubble == null && _viewOpen && !collapsed) {
-      // Cụm góc nhìn mở bên phải bảng, ngang hàng nút "Góc nhìn".
-      final vIndex = defs.indexWhere((d) => d.id == 'view');
-      final vRow = vIndex < _rows ? vIndex : vIndex - _rows;
-      final vTop = math.min(
-        vRow * _cell + _strapPad,
-        math.max(0.0, kRailExpandedHeight - kViewAngleControlHeight),
-      );
+    final pointer = widget.game.pointer;
+    final deleting = pointer.tool == EditToolMode.delete;
       return Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          strap,
-          const SizedBox(width: 6),
-          SizedBox(
-            width: kViewAngleControlWidth,
-            height: kRailExpandedHeight,
-            child: Stack(
+        ToolbeltStrap(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
               children: [
-                Positioned(
-                  left: 0,
-                  top: vTop,
-                  child: ViewAngleControl(controller: _game.pointer.camera),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-    }
-    if (bubble == null) return strap;
-
-    final index = defs.indexWhere((d) => d.id == anchorTool);
-    final row = index < 0 ? 0 : (index < _rows ? index : index - _rows);
-    final strapHeight = collapsed ? kRailCollapsedSize : kRailExpandedHeight;
-    final top = math.min(
-      row * _cell + _strapPad,
-      math.max(0.0, strapHeight - estimate),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        strap,
-        const SizedBox(width: 6),
-        SizedBox(
-          width: 232,
-          height: strapHeight,
-          child: Stack(
-            children: [Positioned(left: 0, right: 0, top: top, child: bubble)],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Một ô công cụ: nút 48dp, đang bật thì sáng viền đồng + chấm "bật".
-class _ToolCell extends StatelessWidget {
-  const _ToolCell({required this.def, required this.onHold});
-  final _ToolDef def;
-  final VoidCallback onHold;
-
-  @override
-  Widget build(BuildContext context) {
-    final on = def.selected && def.enabled;
-    return SizedBox(
-      width: _cell,
-      height: _cell,
-      child: Padding(
-        padding: const EdgeInsets.all(1),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: on
-                      ? const [
-                          BoxShadow(
-                            color: Color(0xAAF0BD6E),
-                            blurRadius: 8,
-                            spreadRadius: 1,
-                          ),
-                        ]
-                      : null,
-                ),
-              ),
-            ),
-            GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onLongPress: onHold,
-              child: WesternChip(
-                onClick: def.onTap,
-                icon: def.icon,
-                iconLabel: def.label,
-                selected: def.selected,
-                enabled: def.enabled,
-                onDisabledTap: def.onDisabledTap,
-                height: 48,
+              WesternChip(
+                onClick: _toggleDelete,
+                icon: deleting ? WesternIconId.check : WesternIconId.delete,
+                iconLabel: deleting ? 'Xong tháo dầm' : 'Tháo dầm',
+                selected: deleting,
                 fill: kCommand,
-                color: kCream,
-              ),
-            ),
-            if (on)
-              Positioned(
-                right: -2,
-                top: -2,
-                child: IgnorePointer(
-                  child: Container(
-                    key: ValueKey<String>('tool-on-${def.id}'),
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: kActionGold,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: kInk, width: 1.4),
-                    ),
-                    child: const Center(
-                      child: SizedBox(
-                        width: 5,
-                        height: 5,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: kInk,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                ),
+              const SizedBox(height: 2),
+              TutorialSpot(
+                id: 'tool-view',
+              child: WesternChip(
+                  onClick: _toggleView,
+                  icon: WesternIconId.videocam,
+                  iconLabel: 'Góc nhìn',
+                  selected: _viewOpen,
+                fill: kCommand,
                 ),
               ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ToolBubble extends StatelessWidget {
-  const _ToolBubble({
-    required this.title,
-    required this.body,
-    required this.isTip,
-    this.onDismiss,
-  });
-  final String title;
-  final String body;
-  final bool isTip;
-  final VoidCallback? onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasButton = isTip && onDismiss != null;
-    return PassThroughCard(
-      actions: hasButton
-          ? Align(
-              alignment: Alignment.bottomRight,
-              child: GestureDetector(
-                key: const ValueKey<String>('tool-tip-ok'),
-                behavior: HitTestBehavior.opaque,
-                onTap: onDismiss,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: kTouch,
-                    minWidth: 80,
+        if (_viewOpen) ...[
+          const SizedBox(width: 6),
+          Padding(
+            padding: const EdgeInsets.only(top: kTouch + 10),
+            child: ViewAngleControl(controller: pointer.camera),
                   ),
-                  child: const Center(
-                    child: Text(
-                      'Hiểu rồi',
-                      style: TextStyle(
-                        color: kGo,
-                        fontFamily: 'RokkittBody',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        decoration: TextDecoration.underline,
-                        decorationColor: kGo,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          : null,
-      child: TelegramPaper(
-        key: ValueKey<String>(isTip ? 'tool-tip-card' : 'tool-hint'),
-        tag: isTip ? 'MẸO' : null,
-        maxWidth: 232,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: kInk,
-                fontFamily: 'RokkittSlab',
-                fontSize: 14,
-                height: 1.25,
-              ),
-            ),
-            if (body.isNotEmpty)
-              Text(
-                body,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: kMute,
-                  fontFamily: 'RokkittBody',
-                  fontSize: 12,
-                  height: 16 / 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            if (hasButton) const SizedBox(height: kTouch - 6),
           ],
-        ),
-      ),
+      ],
     );
   }
 }
@@ -781,7 +269,7 @@ class StressLegend extends StatelessWidget {
           if (loose > 0) ...[
             const SizedBox(height: 3),
             WesternLabel(
-              '$loose ô lỏng · nút Chống chéo',
+              '$loose ô lỏng',
               color: const Color(0xFF7FD6E8),
               size: 10,
             ),
@@ -1084,59 +572,4 @@ class _RunTimelineState extends State<_RunTimeline> {
       ),
     );
   }
-}
-
-/// Dựng lại khi camera chuyển giữa mặc định / đã chỉnh. Scene gọi `tick` ngay
-/// trong lúc vẽ, nên không được `setState` tại chỗ: hoãn sang sau khung hình.
-class _CameraDefaultBuilder extends StatefulWidget {
-  const _CameraDefaultBuilder({required this.camera, required this.builder});
-
-  final BuildCameraController camera;
-  final WidgetBuilder builder;
-
-  @override
-  State<_CameraDefaultBuilder> createState() => _CameraDefaultBuilderState();
-}
-
-class _CameraDefaultBuilderState extends State<_CameraDefaultBuilder> {
-  late bool _isDefault = widget.camera.isDefault;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.camera.addListener(_changed);
-  }
-
-  @override
-  void didUpdateWidget(covariant _CameraDefaultBuilder old) {
-    super.didUpdateWidget(old);
-    if (old.camera != widget.camera) {
-      old.camera.removeListener(_changed);
-      widget.camera.addListener(_changed);
-      _isDefault = widget.camera.isDefault;
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.camera.removeListener(_changed);
-    super.dispose();
-  }
-
-  void _changed() {
-    final now = widget.camera.isDefault;
-    if (now == _isDefault) return;
-    _isDefault = now;
-    final phase = SchedulerBinding.instance.schedulerPhase;
-    if (phase == SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() {});
-      });
-    } else {
-      setState(() {});
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.builder(context);
 }

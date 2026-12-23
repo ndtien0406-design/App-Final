@@ -288,10 +288,12 @@ void main() {
     await _pumpFor(tester, 500);
     await tester.tap(
       find.byWidgetPredicate(
-        (w) => w is SquareButton && w.label == 'Sổ thành tích',
+        (w) => w is SquareButton && w.label == 'Hồ sơ',
       ),
     );
     await _pumpFor(tester, 800);
+    await tester.tap(find.text('Thành tích'));
+    await _pumpFor(tester, 600);
     await _window(tester, 'ledger_idle');
     await _shot(tester, rig, 'ledger');
   });

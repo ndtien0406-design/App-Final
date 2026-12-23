@@ -55,7 +55,7 @@ chỉ dùng phần hiển thị: `AchievementToast(def:)`, `PromotionCertificate
 
 | Khóa SharedPreferences | Ý nghĩa |
 | --- | --- |
-| `stat_bridges`, `stat_beams`, `stat_spent`, `stat_play`, `stat_runs`, `stat_fails`, `stat_custom` | thống kê cộng dồn (`Store.stats`) |
+| `stat_bridges`, `stat_beams`, `stat_spent`, `stat_play`, `stat_runs`, `stat_fails` | thống kê cộng dồn (`Store.stats`) |
 | `runs_<id>`, `fails_<id>`, `low_stress_<id>` | số lượt thử, số lần sập, ứng suất đỉnh thấp nhất của từng màn |
 | `mats_used` | vật liệu đã dùng trong cầu qua được |
 | `ach_unlocked` | JSON `{id: epochMs}` huy hiệu đã mở |

@@ -4,28 +4,27 @@ Mỗi dòng dưới đây nối **yêu cầu của đề → mã thật → test
 Số liệu trong các ví dụ lấy từ chính mã (`Geometry.beamCost`, `Terrain.boltFee`, `Levels.all`),
 không phải số ước chừng. Test nằm trong [`test/spec_requirements_test.dart`](../test/spec_requirements_test.dart)
 (38 test, mỗi nhóm mang số yêu cầu, ví dụ `REQ-3 từ chối thanh trùng và hiện lý do`).
-Chạy riêng: `flutter test test/spec_requirements_test.dart`. Toàn bộ dự án: `flutter test` (479 test xanh), `flutter analyze` sạch (chỉ còn 7 cảnh báo `info` có sẵn trong `test/` và `tool/prof_static.dart`).
+Chạy riêng: `flutter test test/spec_requirements_test.dart`. Các nhóm kiểm thử logic và giao diện chạy bằng `flutter test --tags "fast || widget"`.
 
-Ảnh xem trước dựng bằng test (không phải ảnh máy thật) nằm ở `docs/previews/spec/`; ảnh máy thật do
-`tool/run_spec_walkthrough.ps1` chụp vào `tool/screenshots/spec/` (xem mục 6).
-Chữ trong ảnh dựng bằng test hiện thành ô vuông vì môi trường test không nạp phông; trên máy thật chữ hiển thị bình thường.
+Ảnh minh chứng cập nhật nằm trong [bộ minh chứng Topic 25](minh-chung-topic25/README.md). Ảnh được chụp bằng kiểm thử giao diện với phông chữ của game. Script `tool/run_spec_walkthrough.ps1` dành cho lượt chụp trên Android.
+
 
 ## 1. Bảng tổng hợp
 
 | # | Yêu cầu của đề | Kết quả | Mã thực hiện | Test chứng minh | Tự kiểm trên máy |
 |---|---|---|---|---|---|
 | G1 | Flutter/Dart, Android + iOS | **ĐẠT** | Thư mục `android/`, `ios/`, `pubspec.yaml` | `REQ-G1 dự án Flutter có thư mục android và ios…` | Máy thật Android đã chạy; iOS cần máy Mac để build |
-| G2 | Điều hướng giữa các màn chính | **ĐẠT** | `AppScreen {menu, map, play}`, `GameViewModel.goTo`, `play`; bảng điều khiển `AppPanel` (Cài đặt, Tạm dừng, Bảng kê, Minh chứng, Trình tạo màn, Báo cáo) | `REQ-G2 menu -> bản đồ -> màn chơi -> menu` | Menu → *Chơi* → bản đồ 12 màn → chọn màn → nút Quay lại |
-| G3 | **Kiểm tra dữ liệu người dùng nhập** | **ĐẠT** (mới bổ sung) | `lib/core/validation.dart` (`InputRules`, `InputIssue`, `InputRejected`); ô nhập `lib/ui/views/input_fields.dart` (`PaperTextField`); `level_editor.dart`; `menu_screens.dart` (`_ProfileNameField`); kiểm lại ở `Store.saveCustomLevel`, `Store.setProfileName` | 5 test `REQ-G3 …` (tên màn, mô tả/tên cậu thợ/ngân sách/lưới/điểm A–B/xe/số màn, lớp lưu trữ, trình tạo màn, cài đặt) | Menu → Cài đặt → "Tên cậu thợ": gõ 1 ký tự thấy lỗi đỏ, nút *Lưu tên* mờ. *Tạo màn*: xóa tên, gõ 55 ký tự, gõ emoji |
+| G2 | Điều hướng giữa các màn chính | **ĐẠT** | `AppScreen {menu, map, play}`, `GameViewModel.goTo`, `play`; bảng điều khiển `AppPanel` (Cài đặt, Tạm dừng, Bảng kê, Minh chứng, Báo cáo) | `REQ-G2 menu -> bản đồ -> màn chơi -> menu` | Menu → *Chơi* → bản đồ 10 màn → chọn màn → nút Quay lại |
+| G3 | **Kiểm tra dữ liệu người dùng nhập** | **ĐẠT** | `InputRules`, `PaperTextField`, `Store.setProfileName` | Test `REQ-G3 Cài đặt` xác nhận thông báo lỗi và trạng thái nút Lưu | Menu → Cài đặt → *Tên cậu thợ*: gõ 1 ký tự thấy lỗi đỏ, nút *Lưu tên* mờ |
 | G4 | Lưu cục bộ (SQLite), khôi phục bản ghi và tùy chọn sau khi khởi động lại | **ĐẠT** | `lib/data/store.dart`, `lib/data/db/sqlite_backend.dart` (12 bảng, `schema.dart`), bảng `settings` | `REQ-G4 schema có đủ bảng, tùy chọn khôi phục…`, `REQ-6 khôi phục sau khởi động lại từ CÙNG file SQLite` | Đổi âm lượng/tên, tắt hẳn app (vuốt khỏi đa nhiệm), mở lại: còn nguyên. Lượt `restore` của script chụp ảnh |
 | G5 | Dữ liệu mẫu trên một thiết bị | **ĐẠT** | `Store.loadSampleProfile` (`lib/data/db/sample_profile.dart`: "Cậu thợ Mẫu", 6 màn qua, 12 lượt, 3 bản cầu), `Store.clearProgress` | `REQ-G5 nạp hồ sơ mẫu rồi xóa dữ liệu chơi` | Cài đặt → *Hồ sơ mẫu* → *Nạp dữ liệu mẫu*. **Đừng bấm trên máy đang có tiến trình thật** |
-| 1 | ≥ 3 màn, khác điểm đầu/cuối, neo, vật cản, ngân sách | **ĐẠT** (12 màn) | `lib/core/levels.dart` (`Levels.all`), `Level` ở `models.dart` | `REQ-1 có ít nhất 3 màn với điểm đầu/cuối, neo, vật cản, ngân sách khác nhau`, `REQ-1 mỗi màn đều có hai đầu hợp lệ…` | Bản đồ: mở màn 1, 2, 3 và so sánh (số liệu mục 2.1) |
-| 2 | Chạm hai neo thêm thanh; chọn thanh để xóa; hoàn tác thao tác gần nhất | **ĐẠT** | `GameViewModel.connect/commitConnect`, `deleteSelection`, `undo`/`redo`; cử chỉ ở `build_overlay.dart` | `REQ-2 nối hai neo thêm thanh, xóa thanh đã chọn, hoàn tác…`, `REQ-2 chạm hai neo trên cảnh thật…` | Chạm neo A rồi chạm điểm kế bên; chạm giữa thanh (sáng lên) → *Xóa phần chọn*; nút *Hoàn tác*/*Làm lại* |
+| 1 | ≥ 3 màn, khác điểm đầu/cuối, neo, vật cản, ngân sách | **ĐẠT** (10 màn) | `lib/core/levels.dart` (`Levels.all`), `Level` ở `models.dart` | `REQ-1 có ít nhất 3 màn với điểm đầu/cuối, neo, vật cản, ngân sách khác nhau`, `REQ-1 mỗi màn đều có hai đầu hợp lệ…` | Bản đồ: mở màn 1, 2, 3 và so sánh (số liệu mục 2.1) |
+| 2 | Chạm hai neo thêm thanh; chọn thanh để xóa; hoàn tác thao tác gần nhất | **ĐẠT** | `GameViewModel.connect/commitConnect`, `deleteSelection`, `undo`/`redo`; cử chỉ ở `build_overlay.dart`; đầu thanh chỉ rơi vào nút lưới hoặc neo cố định (`EditOps.snap`, `gridOnly`; test `snap chỉ lưới…`, `kéo ngẫu nhiên: mọi đầu thanh…`) | `REQ-2 nối hai neo thêm thanh, xóa thanh đã chọn, hoàn tác…`, `REQ-2 chạm hai neo trên cảnh thật…` | Chạm neo A rồi chạm điểm kế bên; bật *Tháo dầm*, chạm thanh muốn xóa; nút *Hoàn tác*/*Làm lại* |
 | 3 | Từ chối thanh trùng, độ dài không hỗ trợ, xuyên ô bị chặn **và nêu lý do** | **ĐẠT** | `Geometry.validate` (`lib/core/geometry.dart`) → `PlacementCheck.reason`; `GameViewModel._reject` hiện điện tín; cả chạm-hai-neo lẫn kéo-từ-neo đều qua `_reject` | 6 test `REQ-3 …` (trùng, độ dài, ô bị chặn, vật liệu/neo, mọi lần từ chối có lý do, điện tín khi chạm và khi kéo) | Số liệu mục 2.3; thử từng trường hợp ở màn 1 |
-| 4 | Chi phí theo độ dài; tổng và ngân sách còn lại cập nhật sau mỗi thêm/xóa/hoàn tác | **ĐẠT** | `Geometry.beamCost`, `Terrain.boltFee`, `_BudgetPill` ở `play_screen.dart` ("Còn $x" / "Vượt $x") | `REQ-4 chi phí = làm tròn(độ dài × đơn giá) + phí vít neo đất`, `REQ-4 cập nhật tổng chi phí và ngân sách còn lại…`, `REQ-4 HUD Còn và Vượt đổi ngay…` | Quan sát thanh ngân sách phía trên sau mỗi thao tác |
+| 4 | Chi phí theo độ dài; tổng và ngân sách còn lại cập nhật sau mỗi thêm/xóa/hoàn tác | **ĐẠT** | `Geometry.beamCost`, `_BudgetPill` ở `play_screen.dart` ("Còn $x" / "Vượt $x") | `REQ-4 chi phí = làm tròn(độ dài × đơn giá), không có phụ phí neo`, `REQ-4 cập nhật tổng chi phí và ngân sách còn lại…`, `REQ-4 HUD Còn và Vượt đổi ngay…` | Quan sát thanh ngân sách phía trên sau mỗi thao tác |
 | 5 | Nút Test: kiểm tra đường liên tục trong ngân sách; **tô sáng đường hợp lệ hoặc nêu điều kiện chưa đạt** | **ĐẠT** (mới bổ sung nút *Kiểm tra* tĩnh) | `GameViewModel.checkBridge`, `Rules.evaluate` → `Pathfinding.evaluate` (`TestResult.unmetReason`, `deadEndAnchorIds`, `partialBeamIds`); thẻ `CheckCard` (`play_screen.dart`); vẽ đường sáng và dấu đứt ở `build_overlay.dart::_paintCheck` | `REQ-5 (i) KHÔNG nối liền…`, `(ii) NỐI LIỀN nhưng VƯỢT ngân sách…`, `vừa đứt vừa vượt…`, `(iii) THÀNH CÔNG…`, `chạy thử cầu hợp lệ giữ đường tô sáng cho cảnh 3D`, 2 test giao diện | Chip *Kiểm tra* (khay dưới) hoặc *Chạy thử*; sửa cầu thì dấu sáng biến mất |
 | 6 | Lưu bản nháp, màn đã qua, **lời giải chi phí thấp nhất** mỗi màn | **ĐẠT** | `Store.saveDesign` (nháp), `Store.saveProgress` (màn qua, `LevelProgress.lowestCost`), `Store.bestSolution` (chỉ thay khi rẻ hơn), `GameViewModel._flushSave` | `REQ-6 khôi phục sau khởi động lại từ CÙNG file SQLite`, `REQ-6 bản nháp đang xây khôi phục đủ thanh…`, `REQ-6 qua màn bằng GameViewModel: lời giải rẻ nhất giữ lại` | Xây dở, thoát ra menu, tắt hẳn app, mở lại → *Chơi tiếp* |
-| 7 | Minh chứng: thiết kế đứt, nối liền nhưng vượt ngân sách, thành công, và kiểm tra chi phí cuối từ **danh sách thanh** | **ĐẠT** | `Level.presetEvidence` (3 thiết kế mỗi màn), `BeamTable` ("Bảng kê vật tư", `report_panel.dart`) với cột Chi phí, Giá thanh, Phụ phí neo và hàng Tổng | `REQ-7 ba thiết kế mẫu…`, `REQ-7 tổng chi phí cuối = tổng cột chi phí của danh sách thanh (mọi màn)`, `REQ-7 Bảng kê vật tư…`, `REQ-7 bảng kê mở được ngay trên màn xây…` | Mục 3 (tái tạo tay); chip *Bảng kê* hoặc bấm vào thanh ngân sách |
+| 7 | Minh chứng: thiết kế đứt, nối liền nhưng vượt ngân sách, thành công, và kiểm tra chi phí cuối từ **danh sách thanh** | **ĐẠT** | `Level.presetEvidence` (3 thiết kế mỗi màn), `BeamTable` ("Bảng kê vật tư", `report_panel.dart`) với cột Điểm nối, Vật liệu, Chiều dài, Chi phí và hàng Tổng (cột Giá thanh/Phụ phí neo chỉ hiện khi bật cờ `Terrain.freeAnchoring`) | `REQ-7 ba thiết kế mẫu…`, `REQ-7 tổng chi phí cuối = tổng cột chi phí của danh sách thanh (mọi màn)`, `REQ-7 Bảng kê vật tư…`, `REQ-7 bảng kê mở được ngay trên màn xây…` | Mục 3 (tái tạo tay); chip *Bảng kê* hoặc bấm vào thanh ngân sách |
 | 8 | (Tùy chọn) 3D: xe chạy theo đường đã kiểm chứng; **xoay cầu khi đang chạy** | **ĐẠT** | Cảnh 3D `lib/scene/*` (`QuarrySceneWidget`, `CameraMode`), `GameViewModel.validatedRoute`/`sim`; `_GameSceneLayerState._onScenePointerMove` (app_shell.dart); gợi ý `_RunHint`; nút *Toàn cảnh / Bám xe / Ghế lái* | `REQ-8 xe chạy qua cầu hợp lệ và camera xoay được…`, `REQ-8 "Ghế lái" cố định theo xe…` | Bấm *Chạy thử*, kéo một ngón trên cảnh để xoay, hai ngón để phóng; đổi *Góc nhìn* |
 
 "Mọi chức năng bắt buộc đều chạy được bằng giao diện 2D/chạm tiêu chuẩn": phần 3D chỉ là lớp nền; chạm neo, xóa, hoàn tác, Kiểm tra, Bảng kê đều thao tác trên lớp phủ 2D (`BuildOverlay`) và các chip.
@@ -42,16 +41,16 @@ Không còn yêu cầu nào ở trạng thái **THIẾU**. Những chỗ ghi "m�
 | 2 | (0,3) → (5,2) | vực sâu | xem `Levels.all[1]` | **$1270** |
 | 3 | (0,2) → (5,2) | vùng nước 4.5×1.5 | có dây cáp | **$1240** |
 
-Ngân sách 12 màn: 1180, 1270, 1240, 1630, 1200, 1320, 1250, 2220, 1160, 1740, 2700, 2230.
+Ngân sách 10 màn: 1180, 1270, 1240, 1630, 1200, 1100, 1250, 2220, 1160, 1740.
 
 ### 2.2 Chi phí (REQ-4)
 
-`beamCost = làm tròn(chiều dài × đơn giá)`; mặt đường dùng đơn giá của màn, gỗ 80, thép 150, dây cáp 60, thủy lực 170.
-Mỗi đầu thanh cắm xuống đất (neo `t_x_y`) tốn thêm **phí vít neo** `Terrain.boltFee(level) = max(1, làm tròn(đơn giá × 0,3))` = **$30** ở màn 1, tối đa 6 neo đất (`Terrain.maxAnchors`).
+`beamCost = làm tròn(chiều dài × đơn giá)`; mặt đường dùng đơn giá của màn, gỗ 80, thép 150, dây cáp 60.
+**Tổng chi phí chỉ là tổng giá từng thanh** (không có phụ phí neo). Đầu thanh chỉ được đặt ở **giao điểm lưới 0,5 ô** hoặc **neo cố định** của màn (`EditOps.gridOnly = true`). Neo tự do trên địa hình (id `t_x_y`, phí vít `Terrain.boltFee` = $30, tối đa 6 neo `Terrain.maxAnchors`) vẫn còn trong mã nhưng **TẮT mặc định** bằng cờ `Terrain.freeAnchoring = false`; bật cờ lên thì mới có phí vít và cột "Phụ phí neo".
 
 * Thanh mặt đường dài 1 ô ở màn 1 = 1 × 100 = **$100**.
 * Thanh gỗ chéo 1×1 (dài 1.414) = làm tròn(1.414 × 80) = **$113**; chéo 2×1 (dài 2.236) = **$179**.
-* Thanh gỗ từ khớp (0.5, 2.0) xuống neo đất (0, 2.6), dài 0.781 = $62 + $30 phí vít = **$92**.
+* Thanh gỗ từ khớp (0.5, 2.0) xuống neo cố định (0, 3), dài 1.118 = làm tròn(1.118 × 80) = **$89** (không phụ phí).
 
 ### 2.3 Lý do từ chối (REQ-3), màn 1
 
@@ -80,19 +79,19 @@ Tự dựng tay: chọn vật liệu *Mặt đường* rồi nối các điểm 
 | **(iii) Thành công** | 8 thanh: 4 mặt đường × $100 (`a_0_2–j_100_200–j_200_200–j_300_200–a_4_2`) + 4 gỗ: `a_0_3–j_100_200` $113, `a_0_3–j_200_200` $179, `a_4_3–j_300_200` $113, `a_4_3–j_200_200` $179 | **$984** | **$196** | "Đường thông suốt: 4 thanh nối hai bờ, $984/$1180, còn $196." Đường sáng xanh |
 
 Kiểm tra chi phí cuối từ danh sách thanh (iii): 4 × 100 + 113 + 179 + 113 + 179 = **984**, đúng bằng tổng ở hàng cuối *Bảng kê vật tư* và bằng ngân sách trừ phần còn lại trên HUD (1180 − 196).
-Ở (ii): 984 + hai thanh gỗ có neo đất = 1304; phần đầu bảng kê hiện "Vượt $124" màu đỏ thay cho "Còn".
+Ở (ii): 984 + hai thanh gỗ nối neo cố định = 1304; phần đầu bảng kê hiện "Vượt $124" màu đỏ thay cho "Còn".
 
 ## 4. Cách nhìn các tính năng chính trên máy
 
-* **Kiểm tra / Test (REQ-5)**: chip *Kiểm tra* ở khay dưới màn xây; thành công thì thẻ "THÔNG CẦU" + đường sáng xanh, giữ cho tới khi thêm/xóa/hoàn tác thanh; thất bại thì thẻ "CHƯA ĐẠT" liệt kê đủ điều kiện (nối liền, ngân sách, kết cấu tới bờ) kèm dấu X đỏ "Đứt ở đây".
-* **Bảng kê vật tư (REQ-7)**: chip *Bảng kê* hoặc chạm vào thanh ngân sách. Cột: Điểm nối, Vật liệu, Chiều dài, Giá thanh, Phụ phí neo, Chi phí; hàng cuối "Tổng N thanh". Có sẵn trước khi chạy Test; tổng bằng số trên HUD.
+* **Kiểm tra / Test (REQ-5)**: chip *Kiểm tra* ở khay dưới màn xây; thành công thì thẻ "Cầu đã thông" + đường sáng xanh, giữ cho tới khi thêm/xóa/hoàn tác thanh; thất bại thì thẻ "Cần chỉnh cầu" liệt kê đủ điều kiện (nối liền, ngân sách, kết cấu tới bờ) kèm dấu tại neo xuất phát hoặc đầu đoạn mặt đường cần nối tiếp.
+* **Bảng kê vật tư (REQ-7)**: chip *Bảng kê* hoặc chạm vào thanh ngân sách. Cột: Điểm nối, Vật liệu, Chiều dài, Chi phí (không còn cột phụ phí neo); hàng cuối "Tổng N thanh". Có sẵn trước khi chạy Test; tổng bằng số trên HUD.
 * **Xoay cầu khi chạy (REQ-8)**: khi xe chạy, kéo một ngón để xoay, hai ngón để phóng. Ở chế độ *Ghế lái* kéo ngón sẽ tự về *Toàn cảnh* (có điện tín giải thích) để xoay được; *Bám xe* vẫn xoay được mà không mất theo xe.
 * **Lưu trữ (REQ-6, G4)**: SQLite, ghi ngay khi có thay đổi quan trọng (`Store.flush` khi thoát màn, vào nền, qua màn).
 
 ## 5. Thay đổi trong lượt rà soát này
 
-1. **Kiểm tra dữ liệu nhập (G3)**: mới `lib/core/validation.dart`, `lib/ui/views/input_fields.dart`. Lỗi giọng Viễn Tây hiện ngay dưới ô nhập (viền đỏ, bộ đếm n/max), nút Lưu bị khóa khi còn lỗi, và `Store` kiểm lại (ném `InputRejected`).
-   Quy tắc: tên màn 3–40 ký tự (chữ, số, dấu câu thường; không emoji/ký tự điều khiển; không trùng màn khác), mô tả ≤ 160, tên cậu thợ 2–24, ngân sách $300–4500 bước 50, lưới 5–12 × 5–7, hai đầu cách nhau ≥ 2 ô, ≤ 24 neo đất, tải xe 0.3–3.0, tối đa 12 màn tự tạo. Thêm ô **"Tên cậu thợ"** ở Cài đặt, hiện trong Hồ sơ.
+1. **Kiểm tra dữ liệu nhập (G3)**: ô *Tên cậu thợ* trong Cài đặt báo lỗi tại chỗ và khóa nút Lưu tên khi dữ liệu sai. Lớp lưu trữ kiểm tra lại trước khi ghi.
+   Tên cậu thợ dài từ 2 đến 24 ký tự. Tên đã lưu được hiển thị trong Hồ sơ.
 2. **Nút Kiểm tra tĩnh + thẻ kết quả + đường tô sáng ở màn xây** (`checkBridge`, `CheckCard`, `_paintCheck`): trước đây đường xanh chỉ có lúc xe chạy. `TestResult` có thêm `deadEndAnchorIds`, `isAnchored`, `partialBeamIds`; `unmetReason` nay liệt kê **tất cả** điều kiện chưa đạt thay vì chỉ điều kiện đầu tiên (các câu đơn lẻ giữ nguyên chữ).
 3. **Bảng kê vật tư**: thêm cột Giá thanh, Phụ phí neo, hàng Tổng, số "Còn lại / Vượt" ở đầu bảng; mở được bằng chip *Bảng kê* và bằng cách chạm thanh ngân sách.
 4. **Lý do từ chối không bị che** bởi điện tín hướng dẫn (`showingRejection`), cả khi chạm hai neo lẫn khi kéo từ neo.
@@ -109,4 +108,4 @@ powershell -ExecutionPolicy Bypass -File tool\run_spec_walkthrough.ps1 -Serial <
 
 Chi tiết (hai lượt `build` và `restore`, hồ sơ thử riêng `spec_walkthrough.db`, không đụng tiến trình thật, chế độ dự phòng `-UseScreencap`) ở `tool/README.md`. Danh sách ảnh và mô tả được ghi vào `tool/screenshots/spec/manifest-build.md` và `manifest-restore.md`; mỗi ảnh có số thứ tự, yêu cầu liên quan và mô tả, dùng thẳng cho bảng test trong báo cáo Word.
 
-Ảnh dựng bằng test (offline) đã có sẵn ở `docs/previews/spec/`: `req2_*` (thêm thanh), `req3_*` (từ chối trùng, quá dài), `req4_*` (vượt ngân sách), `req5_i/ii/iii_*` (ba kịch bản), `req7_*` (bảng kê, có phụ phí neo), `req8_*` (xoay khi xe chạy), `reqg3_*` (lỗi nhập).
+Ảnh dựng bằng test nằm trong [bộ minh chứng](minh-chung-topic25/README.md): `req2_*` (thêm thanh), `req3_*` (từ chối trùng, quá dài), `req4_*` (vượt ngân sách), `req5_i/ii/iii_*` (ba kịch bản), `req7_*` (bảng kê), `req8_*` (xoay khi xe chạy).

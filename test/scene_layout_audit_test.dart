@@ -123,7 +123,7 @@ void main() {
         for (final p in [
           ...props.taken.map((t) => ('prop', t.$1, t.$2, t.$3)),
           ...sc.placements
-              .where((p) => p.solid && !p.spanOk)
+              .where((p) => p.solid)
               .map((p) => (p.kind, p.x, p.z, p.r)),
         ]) {
           if (p.$2 + p.$4 > lane.$1 &&
@@ -145,7 +145,7 @@ void main() {
 
       final foot = <(String, double, double, double)>[
         for (final t in props.taken) ('prop', t.$1, t.$2, t.$3),
-        for (final p in sc.placements.where((p) => p.solid && !p.spanOk))
+        for (final p in sc.placements.where((p) => p.solid))
           (p.kind, p.x, p.z, p.r),
       ];
       for (final f in foot) {
@@ -157,7 +157,7 @@ void main() {
           );
         }
       }
-      for (final p in sc.placements.where((p) => !p.spanOk)) {
+      for (final p in sc.placements) {
         if (p.z > 2.2) continue;
         if (p.x > g.left + 0.4 && p.x < g.right - 0.4 && p.z > -3.0) {
           bad.add(
@@ -165,7 +165,7 @@ void main() {
           );
         }
         // Floating / buried scenery (tilting ships on cradles sit on a deck).
-        if (p.kind.startsWith('inst') && !p.supported) {
+        if (p.kind.startsWith('inst')) {
           final side = p.x < 0 ? -1 : 1;
           final h = g.bankHeight(side, p.x, p.z);
           if ((p.y - h).abs() > 1.2) {
@@ -200,28 +200,12 @@ void main() {
           );
         }
       }
-      for (final s in sc.strips) {
-        for (final t in props.taken) {
-          if (_circleHitsRect(t.$1, t.$2, t.$3 * 0.8, s.$1, s.$2, s.$3, s.$4)) {
-            bad.add(
-              'prop (x=${t.$1.toStringAsFixed(1)} z=${t.$2.toStringAsFixed(1)} r=${t.$3.toStringAsFixed(1)}) lies on the ${s.$5}',
-            );
-          }
-        }
-        for (final p in sc.placements.where((p) => p.solid && !p.spanOk)) {
-          if (_circleHitsRect(p.x, p.z, p.r * 0.5, s.$1, s.$2, s.$3, s.$4) &&
-              !(p.kind.startsWith('inst'))) {
-            bad.add('${p.kind} lies on the ${s.$5}');
-          }
-        }
-      }
-
       // ---- overlaps between big objects -------------------------------------
       // Ground footprints: props are circles, scenery instances are boxes.
       final insts = sc.placements
           .where(
             (p) =>
-                p.solid && !p.spanOk && p.rx > 0.4 && p.kind.startsWith('inst'),
+                p.solid && p.rx > 0.4 && p.kind.startsWith('inst'),
           )
           .toList();
       for (var i = 0; i < insts.length; i++) {

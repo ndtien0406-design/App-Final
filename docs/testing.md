@@ -39,7 +39,7 @@ Mã thoát 1 chỉ khi có `ĐỎ THẬT` hoặc analyze có lỗi/cảnh báo. 
 6. **Trạng thái tĩnh**: `test/flutter_test_config.dart` gọi `resetGlobals()` trước và sau MỖI test
    (`Motion.slowdown=0.01`, `Store.defaultBackend` = bộ nhớ, `BackgroundRunner` tắt, `SceneQualitySettings`, `DayTimeSettings`
    cố định chiều, `GlbVehicleCache`, `DecorCache`, `WesternSplash`, `LevelWipe`, `BuildOverlay.debugClock`,
-   `SharedPreferences` mock rỗng). Test cần giá trị khác thì đặt trong `setUp` của nó. Thêm trạng thái tĩnh mới vào
+   `SharedPreferences` mock rỗng, `WeatherCycle.debugPinDefault = day`, `WeatherCycle.debugRandom` hạt giống 7). Test cần giá trị khác thì đặt trong `setUp` của nó. Thêm trạng thái tĩnh mới vào
    sản phẩm → thêm một dòng vào `resetGlobals()`.
 7. **Gắn tầng** cho mỗi file test mới: đầu file `@Tags(['fast'])` + `library;` (hoặc `widget`/`preview`/`slow`); test lẻ dùng
    `tags: 'widget'`. File chưa gắn bị `check.ps1` cảnh báo và chỉ chạy ở `-All`. Tầng `fast` không được dựng widget hay
@@ -50,6 +50,22 @@ Mã thoát 1 chỉ khi có `ĐỎ THẬT` hoặc analyze có lỗi/cảnh báo. 
 9. **Layout theo pixel**: tăng dung sai chỉ khi biết nguyên nhân (ví dụ phông thay thế) và ghi lý do bên cạnh; không nới lỏng mù quáng.
 10. Phát hiện nguồn đỏ chập chờn trong mã sản phẩm (đồng hồ thật, `Random()` không hạt giống, `notifyListeners` lúc vẽ)
     → sửa nhỏ và ghi vào `docs/testing.md` mục "Đã sửa trong mã sản phẩm" bên dưới, hoặc báo chủ sở hữu.
+
+## Test cần điện thoại (tag `device`) — tách riêng
+
+`integration_test/*`, `tool/run_spec_walkthrough.ps1`, `tool/persistence_check.ps1` và mọi kiểm tra bền vững trên máy thật thuộc tầng `device`
+(khai báo trong `dart_test.yaml`; file mới trong `test/` cần máy thì gắn `@Tags(['device'])`). Tầng này **không nằm trong `-Fast`, `-Widget`, `-Preview`,
+`-Slow` hay `-All`** (`-All` chạy với bộ lọc `!device`; `integration_test/` vốn ngoài `test/`). Chỉ chạy tay khi người dùng cắm máy; không mở
+emulator/adb trong các lệnh `check.ps1`. Khi điện thoại bị rút: chỉ `flutter analyze` và `check.ps1`.
+
+## Đỏ do sửa dở (ghi nhận, đừng sửa kỳ vọng của người khác)
+
+| Lúc | Test | Lý do | Chủ |
+|---|---|---|---|
+| 22/12 tối | `core_equivalence_test` (màn 4/5/6/10/11/12) | `lib/core/geometry.dart` đổi làm tròn chi phí, golden chưa sinh lại | `logic-audit` / `core-perf` |
+| đang diễn ra | `build_overlay_test`, `terrain_anchor_test`, `spec_requirements_test`, `build_gameplay_test`, `tutorial_hud_test`, `editing_test` | `gameplay` khôi phục neo cố định, đặt thanh ở giao điểm lưới (`Terrain.freeAnchoring` tắt neo tự do `t_x_y`) | `gameplay` |
+
+Chạy lại sau khi họ báo xong; đừng chỉnh kỳ vọng thay họ.
 
 ## Hạ tầng (`test/support/test_env.dart`)
 
@@ -65,6 +81,10 @@ Mã thoát 1 chỉ khi có `ĐỎ THẬT` hoặc analyze có lỗi/cảnh báo. 
   bằng `Stopwatch` thật (< 340 ms); khi vẽ phần mềm chậm/máy bận, hai cú chạm cách 90 ms "giả" thành > 340 ms thật →
   test `hai ngón thu phóng ... chạm đúp` đỏ chập chờn. `resetGlobals()` nối nó vào đồng hồ giả của widget test.
   Hành vi bản chạy thật không đổi (mặc định vẫn dùng `Stopwatch`).
+* `lib/scene/weather.dart`: thêm `WeatherCycle.debugPinDefault` (`@visibleForTesting`). `AppShell` tạo `WeatherCycle()` với `Random()` không hạt giống
+  và `Timer`; trong widget test, thời gian giả trôi vài giây là mưa/bão có thể bật giữa chừng ở một số lần chạy (ảnh chụp, so pixel đổi theo) →
+  `màn 5: nghỉ sạch, kéo chỉ sáng mép đất đá` đỏ chập chờn. `resetGlobals()` ghim `WeatherKind.day` cho chu kỳ mặc định của app; chu kỳ test
+  tự tạo với `random:`/`interval:` (weather_test) không bị ảnh hưởng. Bản chạy thật không đổi (mặc định null).
 
 ## Chủ sở hữu (file → session; nhắn họ khi đỏ vì file đó)
 

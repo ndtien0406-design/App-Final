@@ -27,14 +27,11 @@ const _quality = String.fromEnvironment('XC_Q', defaultValue: 'medium');
 void main() {
   if (!_shots) return;
   final cases = <(String, int, DayTime, WeatherKind?)>[
-    for (var id = 1; id <= 12; id++) ('L$id-default', id, DayTime.auto, null),
+    for (var id = 1; id <= Levels.all.length; id++) ('L$id-default', id, DayTime.auto, null),
     ('L1-night', 1, DayTime.night, WeatherKind.night),
     ('L2-morning', 2, DayTime.morning, WeatherKind.day),
     ('L5-sunny', 5, DayTime.morning, WeatherKind.day),
     ('L4-night', 4, DayTime.night, WeatherKind.night),
-    ('L11-night', 11, DayTime.night, WeatherKind.night),
-    ('L11-rain', 11, DayTime.afternoon, WeatherKind.rain),
-    ('L12-sunset', 12, DayTime.sunset, WeatherKind.day),
   ];
   for (final c in cases) {
     if (_only.isNotEmpty && !c.$1.contains(_only)) continue;

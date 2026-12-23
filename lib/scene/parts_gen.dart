@@ -400,7 +400,7 @@ void renderTrussMember(
   };
   final deg = radToDeg(angle);
   final metallic =
-      (material == BridgeMaterial.steel || material == BridgeMaterial.hydraulic)
+      material == BridgeMaterial.steel
       ? 0.5
       : 0.0;
   for (final z in [-kTrussZ, kTrussZ]) {
@@ -429,17 +429,6 @@ void renderTrussMember(
         sx: length,
         sy: depth,
         sz: depth,
-      );
-    }
-    if (material == BridgeMaterial.hydraulic) {
-      renderBlock(
-        r,
-        cam,
-        Vec3(x1 + dx * 0.3, y1 + dy * 0.3, z),
-        Vec3(length * 0.5, 0.24, 0.2),
-        SceneStyle.steel,
-        rollDeg: deg,
-        metallic: 0.5,
       );
     }
   }

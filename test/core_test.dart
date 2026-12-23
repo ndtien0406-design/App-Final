@@ -1,7 +1,6 @@
 @Tags(['fast'])
 library;
 
-import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xuong_cau_flutter/core/api.dart';
 
@@ -172,10 +171,6 @@ void main() {
         BridgeMaterial.wood,
       );
       expect(blocked.errorCode, equals('OBSTACLE_INTERSECTION'));
-      expect(
-        Geometry.beamCost(math.sqrt(2.0), 100, BridgeMaterial.hydraulic),
-        equals(240),
-      );
     });
 
     test('mirrorAndTriangulate', () {
@@ -232,11 +227,11 @@ void main() {
     test('difficultyCurve', () {
       expect(
         _levels.map((l) => l.difficulty).toList(),
-        equals([1, 2, 3, 4, 5, 5, 2, 3, 4, 5, 5, 5]),
+        equals([1, 2, 3, 4, 5, 5, 2, 3, 4, 5]),
       );
       expect(
         _levels.map((l) => l.allowedMaterials.length).toList(),
-        equals([2, 2, 3, 3, 4, 5, 2, 3, 2, 4, 4, 5]),
+        equals([2, 2, 3, 3, 4, 4, 2, 3, 2, 4]),
       );
       for (final level in _levels) {
         final deckY = _anchor(level, level.startAnchorId).y;
@@ -272,7 +267,7 @@ void main() {
     });
 
     test('modelDesignsCrossWithoutBreaking', () {
-      expect(_levels.length, equals(12));
+      expect(_levels.length, equals(10));
       for (final level in _levels) {
         final beams = _preset(level).successful;
         final sim = _run(Simulation(level, beams), 20.0);
@@ -466,7 +461,8 @@ void main() {
         equals(_level1.anchors.length + 1),
       );
       expect(Lattice.sync(full, const []).anchors, equals(_level1.anchors));
-      expect(Lattice.joint(_levels[5], 2.0, 3.0).isSplitJoint, isTrue);
+      final split = _levels[5].copyWith(splitJoints: {_j(2.0, 3.0)});
+      expect(Lattice.joint(split, 2.0, 3.0).isSplitJoint, isTrue);
       expect(
         Lattice.joint(_level1, 0.0, 2.0),
         equals(_anchor(_level1, 'a_0_2')),

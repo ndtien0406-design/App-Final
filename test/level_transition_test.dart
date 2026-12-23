@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xuong_cau_flutter/core/api.dart';
 import 'package:xuong_cau_flutter/ui/theme/motion.dart';
 import 'package:xuong_cau_flutter/ui/view_models/game_view_model.dart';
-import 'package:xuong_cau_flutter/ui/views/level_wipe.dart';
 import 'package:xuong_cau_flutter/ui/views/result_panel.dart';
 
 import 'support/transition_rig.dart';
@@ -78,6 +77,24 @@ void main() {
       expect(find.text('TRUY NÃ · NHIỆM VỤ'), findsNothing);
     });
 
+    testWidgets('mở lại màn chưa qua: bỏ truy nã và lời dẫn', (tester) async {
+      final rig = await TransitionRig.start(tester);
+      final game = rig.game;
+      game.play(Levels.all.first);
+      await pumpMs(tester, 4000);
+      expect(game.levelEntry, isNull);
+      expect(game.firstVisit, isTrue);
+
+      game.play(Levels.all.first);
+      await pumpMs(tester, 440);
+      expect(find.text('TRUY NÃ · NHIỆM VỤ'), findsNothing);
+      await pumpMs(tester, 350);
+      expect(game.levelEntry, isNull);
+      expect(game.firstVisit, isFalse);
+      expect(game.intro, isFalse);
+      expect(find.byKey(const ValueKey('level-story')), findsNothing);
+    });
+
     testWidgets('bấm liên tục vào màn khác không gây lỗi, không rò', (
       tester,
     ) async {
@@ -110,11 +127,11 @@ void main() {
       expect(rig.game.levelEntry, isNull);
     });
 
-    testWidgets('vào Màn 11', (tester) async {
+    testWidgets('vào Màn 10', (tester) async {
       final rig = await TransitionRig.start(tester);
-      rig.game.play(Levels.all.firstWhere((l) => l.id == 11));
+      rig.game.play(Levels.all.firstWhere((l) => l.id == 10));
       await tester.pump();
-      await rig.filmstrip(tester, '$_dir/level_11_enter.png', endMs: 3700);
+      await rig.filmstrip(tester, '$_dir/level_10_enter.png', endMs: 3700);
       await pumpMs(tester, 1500);
       expect(rig.game.levelEntry, isNull);
     });
@@ -315,6 +332,6 @@ void main() {
     expect(Motion.doorsClose.inMilliseconds, 800);
     expect(Motion.posterHold.inMilliseconds, 1500);
     expect(Motion.doorsOpen.inMilliseconds, 900);
-    expect(kPosterHoldReplay.inMilliseconds, 900);
+    expect(Motion.doorsRevisit.inMilliseconds, 320);
   });
 }

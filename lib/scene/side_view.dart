@@ -112,7 +112,7 @@ double _lean(double d, int levelId) =>
     0.07 * math.sin(d * 2.1 + levelId);
 
 SideDecor buildSideDecor(SceneGrid g, TerrainData t, [double alpha = 1.0]) {
-  final look = SceneStyle.look(g.level.sceneBiome);
+  final look = SceneStyle.look(g.level.biome);
   final rock = MeshData();
   final water = MeshData();
   final veil = MeshData();
@@ -393,8 +393,11 @@ class SideWaterPainter {
     if (waterY <= horizonY + 2 || alpha <= 0.02) return;
     final hz = ui.Color(rig.sky[2]);
     final fog = ui.Color(rig.fogColor);
-    final haze = ui.Color.lerp(hz, fog, 0.25)!;
-    final near = ui.Color.lerp(ui.Color(waterColor), hz, 0.45)!;
+    final water = ui.Color(waterColor);
+    final clear = 1 - math.max(rig.night, rig.rain);
+    final distanceColor = ui.Color.lerp(hz, fog, 0.25)!;
+    final haze = ui.Color.lerp(distanceColor, water, 0.2 * clear)!;
+    final near = ui.Color.lerp(water, hz, 0.45 - 0.22 * clear)!;
     final rect = ui.Rect.fromLTRB(0, horizonY - 1, size.width, waterY + 2);
     _paint
       ..style = ui.PaintingStyle.fill

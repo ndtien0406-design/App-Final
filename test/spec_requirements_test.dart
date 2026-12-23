@@ -32,6 +32,7 @@ import 'package:xuong_cau_flutter/data/db/schema.dart';
 import 'package:xuong_cau_flutter/data/db/sqlite_backend.dart';
 import 'package:xuong_cau_flutter/data/store.dart';
 import 'package:xuong_cau_flutter/main.dart';
+import 'package:xuong_cau_flutter/scene/build_camera.dart';
 import 'package:xuong_cau_flutter/scene/quarry_scene.dart' show CameraMode;
 import 'package:xuong_cau_flutter/ui/theme/western_theme.dart';
 import 'package:xuong_cau_flutter/ui/view_models/game_view_model.dart';
@@ -121,6 +122,8 @@ class _Rig {
   }
 }
 
+final bool _exportEvidence = Platform.environment['XC_TOPIC25_EVIDENCE'] == '1';
+
 Future<_Rig> _enter(WidgetTester tester, {int level = 1}) async {
   tester.view.physicalSize = const Size(2712, 1220);
   tester.view.devicePixelRatio = 3.0;
@@ -163,6 +166,33 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
 
+  if (_exportEvidence) {
+    setUpAll(() async {
+      final slab = FontLoader('RokkittSlab')
+        ..addFont(rootBundle.load('assets/fonts/rokkitt_900.ttf'));
+      final body = FontLoader('RokkittBody')
+        ..addFont(rootBundle.load('assets/fonts/rokkitt_650.ttf'));
+      await slab.load();
+      await body.load();
+    });
+
+    testWidgets('ảnh minh chứng ba màn đầu', (tester) async {
+      final rig = await _enter(tester);
+      await rig.shot(tester, 'req1_man_01');
+      for (final level in Levels.all.take(3).skip(1)) {
+        rig.game.play(level, showIntro: false);
+        await _pumpFor(tester, 700);
+        await tester.tapAt(const Offset(700, 330));
+        await _pumpFor(tester, 600);
+        rig.game.tutorial.skip();
+        await _pumpFor(tester, 300);
+        expect(rig.game.level.id, level.id);
+        await rig.shot(tester, 'req1_man_0${level.id}');
+      }
+    }, tags: 'widget');
+  }
+
+
   // ---------------------------------------------------------------- REQ-1
   group('REQ-1 màn chơi', () {
     String signature(Level l) {
@@ -173,7 +203,7 @@ void main() {
 
     test('REQ-1 có ít nhất 3 màn với điểm đầu/cuối, neo, vật cản, ngân sách khác nhau', () {
       final three = Levels.all.take(3).toList();
-      expect(Levels.all.length, 12);
+      expect(Levels.all.length, 10);
       // Điểm đầu/cuối khác nhau từng đôi một.
       expect({for (final l in three) signature(l)}.length, 3);
       // Ngân sách khác nhau.
@@ -250,17 +280,17 @@ void main() {
       expect(g.beams.single.cost, 100);
       await rig.shot(tester, 'req2_them_thanh_cham_hai_neo');
 
-      // Chạm giữa thanh để chọn, rồi bấm "Xóa phần chọn".
+      await tester.tap(_chip('Tháo dầm'));
+      await _pumpFor(tester, 100);
       await tester.tapAt(rig.at(0.5, 2.0));
       await _pumpFor(tester, 150);
-      expect(g.pointer.selectedBeams, {g.beams.single.id});
-      await tester.tap(_chip('Xóa phần chọn'));
-      await _pumpFor(tester, 150);
       expect(g.beams, isEmpty);
+      if (_exportEvidence) await rig.shot(tester, 'req2_thao_dam');
 
       await tester.tap(_chip('Hoàn tác'));
       await _pumpFor(tester, 150);
       expect(g.beams.length, 1, reason: 'Hoàn tác trả lại thanh vừa xóa');
+      if (_exportEvidence) await rig.shot(tester, 'req2_hoan_tac');
     });
   });
 
@@ -342,7 +372,7 @@ void main() {
       expect([c3.errorCode, c3.reason], ['BOAT_CLEARANCE', 'Chắn luồng tàu.']);
     });
 
-    test('REQ-3 từ chối vật liệu chưa mở, trùng điểm, hết vít neo', () {
+    test('REQ-3 từ chối vật liệu chưa mở, trùng điểm', () {
       final a = _anchor(_l1, 'a_0_3');
       final c1 = check(a, Lattice.joint(_l1, 1.0, 2.0), BridgeMaterial.steel);
       expect([c1.errorCode, c1.reason], ['MATERIAL_LOCKED', 'Vật liệu chưa mở.']);
@@ -351,7 +381,11 @@ void main() {
         'SELF_CONNECTION',
         'Chọn hai điểm khác nhau.',
       ]);
-      // Tối đa 6 neo đất mỗi màn: thanh thứ 7 bị từ chối.
+    });
+
+    test('REQ-3 (cờ neo đất tự do bật) hết vít neo: thanh thứ 7 bị từ chối', () {
+      Terrain.freeAnchoring = true;
+      addTearDown(() => Terrain.freeAnchoring = false);
       final beams = <Beam>[];
       final from = Lattice.joint(_l1, 0.5, 2.0);
       for (var i = 0; i < Terrain.maxAnchors; i++) {
@@ -451,7 +485,22 @@ void main() {
 
   // ---------------------------------------------------------------- REQ-4
   group('REQ-4 chi phí và ngân sách', () {
-    test('REQ-4 chi phí = làm tròn(độ dài × đơn giá) + phí vít neo đất', () {
+    test('REQ-4 chi phí = làm tròn(độ dài × đơn giá), không có phụ phí neo', () {
+      // Mặc định: tổng chi phí chỉ là giá từng thanh.
+      final from = Lattice.joint(_l1, 0.5, 2.0);
+      final to = Lattice.joint(_l1, 1.0, 1.5);
+      final c = Rules.validate(from, to, const [], _l1, BridgeMaterial.wood);
+      expect(c.allowed, isTrue);
+      expect(c.cost, Geometry.beamCost(c.length, _l1.unitRate, BridgeMaterial.wood));
+      // Neo đất tự do bị tắt: id t_* không còn được nhận ra.
+      final bolt = Terrain.anchorAt(0.0, 2.6);
+      expect(Terrain.isAnchor(bolt), isFalse);
+      expect(Terrain.nearest(_l1, 0.0, 2.6), isNull);
+    });
+
+    test('REQ-4 (cờ neo đất tự do bật) chi phí = giá thanh + phí vít neo đất', () {
+      Terrain.freeAnchoring = true;
+      addTearDown(() => Terrain.freeAnchoring = false);
       // Mặt đường dài 1.0 ô, đơn giá màn 100 -> $100.
       expect(Geometry.beamCost(1.0, 100, BridgeMaterial.road), 100);
       // Gỗ chéo 1 x 1: dài 1.4142 ô, đơn giá gỗ 80 -> 113.14 -> $113.
@@ -461,7 +510,6 @@ void main() {
       expect(BridgeMaterial.wood.unitRate, 80);
       expect(BridgeMaterial.steel.unitRate, 150);
       expect(BridgeMaterial.cable.unitRate, 60);
-      expect(BridgeMaterial.hydraulic.unitRate, 170);
       // Phí vít neo đất: 30% đơn giá màn = $30 mỗi đầu bắt vào đất.
       expect(Terrain.boltFee(_l1), 30);
       final from = Lattice.joint(_l1, 0.5, 2.0);
@@ -641,6 +689,69 @@ void main() {
       expect(g.validatedRoute, isEmpty);
     });
 
+    testWidgets('Kiểm tra tắt được và đường sáng bám góc nhìn 2D/3D', (
+      tester,
+    ) async {
+      final rig = await _enter(tester);
+      final g = rig.game;
+      g.loadPreset(_l1.presetEvidence!.successful, 'đạt');
+      await _pumpFor(tester, 250);
+      final check = find.byKey(const ValueKey('check-bridge'));
+      final width = tester.getSize(find.byKey(rig.key)).width.ceil();
+
+      Future<bool> hasRouteAt(Offset point) async {
+        final pixels = await rig.pixels(tester);
+        final x = point.dx.round();
+        final y = point.dy.round();
+        for (var dy = -2; dy <= 2; dy++) {
+          for (var dx = -2; dx <= 2; dx++) {
+            final i = ((y + dy) * width + x + dx) * 4;
+            if (pixels[i] == 0xd8 &&
+                pixels[i + 1] == 0xff &&
+                pixels[i + 2] == 0xe8) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      await tester.tap(check);
+      await _pumpFor(tester, 300);
+      final flat = rig.at(0.5, 2);
+      expect(await hasRouteAt(flat), isTrue);
+
+      g.pointer.camera.applyPreset(ViewPreset.tilt3D);
+      await _pumpFor(tester, 650);
+      final tilted = rig.at(0.5, 2);
+      expect((tilted - flat).distance, greaterThan(6));
+      expect(await hasRouteAt(tilted), isTrue);
+      expect(await hasRouteAt(flat), isFalse);
+
+      await tester.tap(check);
+      await _pumpFor(tester, 250);
+      expect(find.byKey(const ValueKey('check-card')), findsNothing);
+      expect(g.validatedRoute, isEmpty);
+      expect(await hasRouteAt(tilted), isFalse);
+
+      await tester.tap(check);
+      await _pumpFor(tester, 250);
+      expect(await hasRouteAt(tilted), isTrue);
+      g.pointer.camera.applyPreset(ViewPreset.flat2D);
+      await _pumpFor(tester, 650);
+      expect(await hasRouteAt(flat), isTrue);
+      expect(await hasRouteAt(tilted), isFalse);
+
+      g.loadPreset(_l1.presetEvidence!.disconnected, 'đứt');
+      await _pumpFor(tester, 150);
+      await tester.tap(check);
+      await _pumpFor(tester, 150);
+      expect(g.checkResult?.passed, isFalse);
+      await tester.tap(check);
+      await _pumpFor(tester, 150);
+      expect(g.checkResult, isNull);
+    }, tags: 'widget');
+
     testWidgets('REQ-5 nút Chạy thử khi chưa đạt cũng nêu điều kiện (nút mờ chạm vào)', tags: 'widget', (
       tester,
     ) async {
@@ -732,9 +843,6 @@ void main() {
       );
       store
         ..lastLevel = 2
-        ..saveCustomLevel(
-          _l1.copyWith(id: 9001, isCustom: true, name: 'Cầu của nhóm'),
-        )
         ..setProfileName('Cậu Ba Thợ Mộc');
       await store.flush();
       final digest = store.digest();
@@ -755,7 +863,6 @@ void main() {
       expect(store.progress(2).savedBeams.map((b) => b.id), draft.map((b) => b.id));
       expect(store.splitJoints(2), {'j_100_300'});
       expect(store.lastLevel, 2);
-      expect(store.customLevels().map((l) => l.name), ['Cầu của nhóm']);
       expect(store.profileName, 'Cậu Ba Thợ Mộc');
     });
 
@@ -826,7 +933,7 @@ void main() {
       }
     });
 
-    testWidgets('REQ-7 Bảng kê vật tư: từng thanh, phụ phí neo và TỔNG khớp HUD', tags: 'widget', (
+    testWidgets('REQ-7 Bảng kê vật tư: từng thanh và TỔNG khớp HUD', tags: 'widget', (
       tester,
     ) async {
       final rig = await _enter(tester);
@@ -839,17 +946,35 @@ void main() {
       expect(find.text('Bảng kê vật tư'), findsOneWidget);
       final table = find.byType(BeamTable);
       expect(table, findsOneWidget);
-      for (final head in ['Điểm nối', 'Vật liệu', 'Chiều dài', 'Giá thanh', 'Phụ phí neo', 'Chi phí']) {
+      for (final head in ['Điểm nối', 'Vật liệu', 'Chiều dài', 'Chi phí']) {
         expect(find.descendant(of: table, matching: find.text(head)), findsOneWidget);
       }
       expect(find.descendant(of: table, matching: find.text('Tổng 8 thanh')), findsOneWidget);
       expect(find.descendant(of: table, matching: find.text('\$984')), findsWidgets,
           reason: 'dòng tổng = 984 = HUD (1180 - 196)');
       await rig.shot(tester, 'req7_bang_ke_vat_tu_thanh_cong');
+      if (_exportEvidence) {
+        final rows = find.descendant(of: table, matching: find.byType(Scrollable));
+        await tester.drag(rows, const Offset(0, -240));
+        await _pumpFor(tester, 350);
+        await rig.shot(tester, 'req7_bang_ke_cac_thanh_cuoi');
+      }
 
-      // Thiết kế có neo đất: cột phụ phí neo cộng ra đúng tổng.
-      g.panel = null;
-      await _pumpFor(tester, 400);
+
+      // Mặc định không có cột phụ phí neo: tổng = tổng giá từng thanh.
+      expect(find.descendant(of: table, matching: find.text('Phụ phí neo')), findsNothing);
+      final sums = _sumRows(g.level, g.beams);
+      expect(sums.surcharge, 0);
+      expect(sums.total, 984);
+    });
+
+    testWidgets('REQ-7 (cờ neo đất tự do bật) bảng kê có cột phụ phí neo, tổng khớp', tags: 'widget', (
+      tester,
+    ) async {
+      Terrain.freeAnchoring = true;
+      addTearDown(() => Terrain.freeAnchoring = false);
+      final rig = await _enter(tester);
+      final g = rig.game;
       g.clearAll();
       g.connect(_anchor(g.level, 'a_0_2'), Lattice.joint(g.level, 0.5, 2.0));
       g.material = BridgeMaterial.wood;
@@ -859,9 +984,10 @@ void main() {
       expect([sums.base, sums.surcharge, sums.total], [112, 30, 142]);
       g.panel = AppPanel.materials;
       await _pumpFor(tester, 450);
+      final table = find.byType(BeamTable);
+      expect(find.descendant(of: table, matching: find.text('Phụ phí neo')), findsOneWidget);
       expect(find.descendant(of: table, matching: find.text('+\$30')), findsWidgets);
       expect(find.descendant(of: table, matching: find.text('\$142')), findsOneWidget);
-      await rig.shot(tester, 'req7_bang_ke_phu_phi_neo');
     });
 
     testWidgets('REQ-7 bảng kê mở được ngay trên màn xây (chip "Bảng kê" và bảng ngân sách)', tags: 'widget', (
@@ -966,37 +1092,7 @@ void main() {
   });
 
   group('REQ-G3 kiểm tra dữ liệu người dùng nhập', () {
-    test('REQ-G3 tên màn: hợp lệ, rỗng, quá ngắn, quá dài, ký tự lạ, biên, trùng', () {
-      expect(InputRules.levelName('Cầu Đá Đỏ'), isNull);
-      expect(InputRules.levelName('  Cầu   Đá  Đỏ  '), isNull,
-          reason: 'khoảng trắng thừa được chuẩn hóa');
-      expect(InputRules.normalize('  Cầu   Đá \n Đỏ  '), 'Cầu Đá Đỏ');
-      expect(InputRules.levelName(''), contains('trống'));
-      expect(InputRules.levelName('    '), contains('trống'));
-      expect(InputRules.levelName('ab'), contains('ngắn'));
-      expect(InputRules.levelName('abc'), isNull, reason: 'biên dưới: 3');
-      expect(InputRules.levelName('a' * 40), isNull, reason: 'biên trên: 40');
-      expect(InputRules.levelName('a' * 41), contains('dài quá 1 ký tự'));
-      expect(InputRules.levelName('Cầu 😀 vui'), contains('ký tự lạ'));
-      expect(InputRules.levelName('Cầu\u0007lạ'), contains('ký tự lạ'));
-      expect(InputRules.levelName('Cầu\u200bẩn'), contains('ký tự lạ'));
-      expect(InputRules.levelName('<script>x</script>'), contains('ký tự lạ'));
-      // Dấu nháy/chấm phẩy là dấu câu thường; SQL luôn chạy bằng tham số nên vô hại.
-      expect(InputRules.levelName("x'; DROP TABLE levels;--"), isNull);
-      expect(InputRules.levelName('...'), contains('chữ hoặc số'));
-      expect(InputRules.levelName('Cầu Đá Đỏ', taken: ['cầu đá đỏ']),
-          contains('Đã có màn tên'));
-      expect(InputRules.levelName('Cầu Đá Đỏ', taken: ['Màn 1: Khe Vực Hẹp']), isNull);
-      // 40 ký tự có dấu và emoji ghép: đếm theo ký tự người đọc, không theo UTF-16.
-      expect(InputRules.length('Đ' * 40), 40);
-    });
-
-    test('REQ-G3 mô tả, tên cậu thợ, ngân sách, lưới, điểm A/B, xe, số màn', () {
-      expect(InputRules.levelDescription(''), isNull, reason: 'mô tả có thể trống');
-      expect(InputRules.levelDescription('a' * 160), isNull);
-      expect(InputRules.levelDescription('a' * 161), contains('dài quá'));
-      expect(InputRules.levelDescription('xin chào 😀'), contains('ký tự lạ'));
-
+    test('kiểm tra tên hồ sơ', () {
       expect(InputRules.profileName('Cậu Ba'), isNull);
       expect(InputRules.profileName(''), contains('trống'));
       expect(InputRules.profileName('A'), contains('ngắn'));
@@ -1004,170 +1100,15 @@ void main() {
       expect(InputRules.profileName('a' * 25), contains('dài quá'));
       expect(InputRules.profileName('Ba\u{1F600}'), contains('ký tự lạ'));
 
-      expect(InputRules.budget(299), contains('ít nhất'));
-      expect(InputRules.budget(300), isNull);
-      expect(InputRules.budget(4500), isNull);
-      expect(InputRules.budget(4501), contains('tối đa'));
-
-      expect(InputRules.grid(4, 6), contains('rộng'));
-      expect(InputRules.grid(5, 5), isNull);
-      expect(InputRules.grid(12, 7), isNull);
-      expect(InputRules.grid(13, 7), contains('rộng'));
-      expect(InputRules.grid(6, 8), contains('cao'));
-
-      final a = _anchor(_l1, 'a_0_2');
-      final b = _anchor(_l1, 'a_4_2');
-      expect(InputRules.endpoints(a, b, width: 5, height: 5), isNull);
-      expect(InputRules.endpoints(null, null, width: 5, height: 5), contains('Chưa đặt'));
-      expect(InputRules.endpoints(null, b, width: 5, height: 5), contains('Thiếu điểm A'));
-      expect(InputRules.endpoints(a, null, width: 5, height: 5), contains('Thiếu điểm B'));
-      expect(InputRules.endpoints(b, a, width: 5, height: 5), contains('bên phải'));
-      expect(InputRules.endpoints(a, b, width: 3, height: 5), contains('ngoài bản vẽ'));
-      final near = a.copyWith(x: 1.0, id: 'a_1_2');
-      expect(InputRules.endpoints(a, near, width: 5, height: 5), contains('gần quá'));
-
-      expect(InputRules.customLevelCount(11, isNew: true), isNull);
-      expect(InputRules.customLevelCount(12, isNew: true), contains('đầy'));
-      expect(InputRules.customLevelCount(12, isNew: false), isNull);
     });
 
-    test('REQ-G3 lớp lưu trữ kiểm lại, không tin giao diện', () async {
+    test('lớp lưu trữ kiểm tra và chuẩn hóa tên hồ sơ', () async {
+      SharedPreferences.setMockInitialValues({});
       final store = await Store.open();
-      Level custom({
-        String name = 'Cầu của nhóm',
-        int id = 7001,
-        int budget = 1000,
-        String? description,
-      }) => _l1.copyWith(
-        id: id,
-        isCustom: true,
-        name: name,
-        budget: budget,
-        description: description ?? 'Mô tả ngắn',
-      );
-
-      store.saveCustomLevel(custom());
-      expect(store.customLevels().single.name, 'Cầu của nhóm');
-
-      void rejects(Level l, String field) {
-        expect(
-          () => store.saveCustomLevel(l),
-          throwsA(
-            isA<InputRejected>().having(
-              (e) => e.issues.map((i) => i.field),
-              'field',
-              contains(field),
-            ),
-          ),
-        );
-      }
-
-      rejects(custom(name: '   ', id: 7002), 'name');
-      rejects(custom(name: 'x' * 41, id: 7003), 'name');
-      rejects(custom(name: 'Cầu 😀', id: 7004), 'name');
-      rejects(custom(name: 'cầu CỦA nhóm', id: 7005), 'name'); // trùng tên
-      rejects(custom(name: 'Màn 1: Khe Vực Hẹp', id: 7006), 'name'); // trùng màn có sẵn
-      rejects(custom(name: 'Cầu hai', id: 7007, budget: 100), 'budget');
-      rejects(custom(name: 'Cầu hai', id: 7008, budget: 9999), 'budget');
-      rejects(
-        custom(name: 'Cầu hai', id: 7009, description: 'a' * 200),
-        'description',
-      );
-      rejects(
-        _l1.copyWith(
-          id: 7010,
-          isCustom: true,
-          name: 'Cầu hai',
-          anchors: [for (final a in _l1.anchors) if (!a.isEnd) a],
-        ),
-        'endpoints',
-      );
-      // Sửa lại chính màn đã có (cùng id) thì tên của nó không bị coi là trùng.
-      store.saveCustomLevel(custom(budget: 1100));
-      expect(store.customLevels().single.budget, 1100);
-      // Chuẩn hóa tên khi lưu.
-      store.saveCustomLevel(custom(name: '  Cầu   hai  ', id: 7011));
-      expect(store.customLevels().map((l) => l.name), contains('Cầu hai'));
-      // Giới hạn số màn tự tạo.
-      for (var i = 0; store.customLevels().length < InputRules.maxCustomLevels; i++) {
-        store.saveCustomLevel(custom(name: 'Cầu số ${100 + i}', id: 7100 + i));
-      }
-      rejects(custom(name: 'Cầu thừa', id: 7999), 'count');
-      // Tên cậu thợ.
       expect(() => store.setProfileName('  '), throwsA(isA<InputRejected>()));
       expect(() => store.setProfileName('x' * 30), throwsA(isA<InputRejected>()));
       expect(store.setProfileName('  Cậu   Tư '), 'Cậu Tư');
       expect(store.profileName, 'Cậu Tư');
-    });
-
-    testWidgets('REQ-G3 trình chỉnh màn: lỗi hiện ngay tại ô nhập, nút Lưu bị vô hiệu', tags: 'widget', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(2712, 1220);
-      tester.view.devicePixelRatio = 3.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final game = await _newGame();
-      addTearDown(game.dispose);
-      final key = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: key,
-          child: XuongCauApp(game: game),
-        ),
-      );
-      await _pumpFor(tester, 700);
-      game.editing = null;
-      game.panel = AppPanel.editor;
-      await _pumpFor(tester, 600);
-      expect(find.text('Thiết kế màn chơi'), findsOneWidget);
-
-      final nameField = find.byType(EditableText).first;
-      bool saveEnabled() =>
-          tester.widget<WesternChip>(_chipText('Lưu & chơi')).enabled;
-      expect(saveEnabled(), isTrue, reason: 'tên mặc định hợp lệ');
-
-      await tester.enterText(nameField, '');
-      await _pumpFor(tester, 100);
-      expect(find.byKey(const ValueKey('error-Tên màn')), findsOneWidget);
-      expect(find.textContaining('còn trống trơn'), findsWidgets);
-      expect(saveEnabled(), isFalse);
-
-      await tester.enterText(nameField, 'a' * 55);
-      await _pumpFor(tester, 100);
-      expect(find.textContaining('dài quá 15 ký tự'), findsWidgets);
-      expect(find.text('55/40'), findsOneWidget);
-      expect(saveEnabled(), isFalse);
-
-      await tester.enterText(nameField, 'Cầu 😀');
-      await _pumpFor(tester, 100);
-      expect(find.textContaining('ký tự lạ'), findsWidgets);
-      expect(saveEnabled(), isFalse);
-
-      await tester.enterText(nameField, 'Cầu Hợp Lệ');
-      await _pumpFor(tester, 100);
-      expect(find.byKey(const ValueKey('error-Tên màn')), findsNothing);
-      expect(saveEnabled(), isTrue);
-
-      // Tên trùng màn có sẵn.
-      await tester.enterText(nameField, 'Màn 1: Khe Vực Hẹp');
-      await _pumpFor(tester, 100);
-      expect(find.textContaining('Đã có màn tên'), findsWidgets);
-      expect(saveEnabled(), isFalse);
-      await tester.enterText(nameField, '');
-      await _pumpFor(tester, 100);
-      await tester.tap(_chipText('Lưu & chơi'), warnIfMissed: false);
-      await _pumpFor(tester, 200);
-      expect(game.customLevels, isEmpty, reason: 'không lưu khi còn lỗi');
-
-      final img = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      await tester.runAsync(() async {
-        final image = await img.toImage(pixelRatio: 1.5);
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final dir = previewDir('spec');
-        File('${dir.path}/reqg3_trinh_chinh_man_loi_nhap.png')
-            .writeAsBytesSync(bytes!.buffer.asUint8List());
-      });
     });
 
     testWidgets('REQ-G3 Cài đặt: "Tên cậu thợ" kiểm tra tại chỗ rồi lưu vào Hồ sơ', tags: 'widget', (

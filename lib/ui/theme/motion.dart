@@ -61,6 +61,8 @@ class Motion {
   /// Hai cánh cửa mở ra lộ màn chơi.
   static const Duration doorsOpen = Duration(milliseconds: 900);
 
+  static const Duration doorsRevisit = Duration(milliseconds: 320);
+
   // ---- Bảng/hộp thoại/thẻ trượt vào (cài đặt, tạm dừng, kết quả, giới thiệu) ----
   static const Duration panel = Duration(milliseconds: 480);
   static const Duration panelOut = Duration(milliseconds: 340);

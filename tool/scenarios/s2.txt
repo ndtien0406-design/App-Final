@@ -1,4 +1,4 @@
-menu-med | screen=menu q=medium hour=auto wx=day warm=3 meas=5
-L1-build2d | screen=build level=1 q=medium hour=morning wx=day view=flat warm=4 meas=5
-L1-run | screen=run level=1 q=medium hour=morning wx=day warm=3 meas=6
-L11-run | screen=run level=11 q=medium hour=sunset wx=day warm=3 meas=6
+menu-med | screen=menu q=medium warm=3 meas=5
+L1-build2d | screen=build level=1 q=medium view=flat warm=4 meas=5
+L1-run | screen=run level=1 q=medium warm=3 meas=6
+L10-run | screen=run level=10 q=medium warm=3 meas=6

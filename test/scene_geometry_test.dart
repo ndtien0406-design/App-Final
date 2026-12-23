@@ -120,7 +120,7 @@ void main() {
           }
         }
       }
-      final foam = SceneStyle.look(level.sceneBiome).foam;
+      final foam = SceneStyle.look(level.biome).foam;
       final foamPoints = <(double, double)>{};
       final water = terrain.water.positions;
       for (var i = 0; i < terrain.water.triCount; i++) {

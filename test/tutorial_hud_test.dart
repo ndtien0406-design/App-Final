@@ -290,28 +290,18 @@ void main() {
     expect(rig.game.level.story, isNotNull);
   });
 
-  testWidgets('Màn 3: bước Đối xứng chỉ vào công cụ và buộc mở bảng', (
+  testWidgets('Màn 3: nối mặt đường xong thì hướng dẫn chọn cáp', (
     tester,
   ) async {
     final rig = await _enter(tester, level: 3);
     final g = rig.game;
-    g.tutorialStore.railCollapsed = true;
-    await _pumpFor(tester, 200);
     g.loadPreset(_roads(g), 'mặt đường');
     await _pumpFor(tester, 1200);
-    expect(g.tutorial.step!.id, 'symmetry');
-    expect(g.tutorial.wantsRail, isTrue);
-    expect(_chip('Đối xứng'), findsOneWidget, reason: 'bảng bị buộc mở');
-    await rig.shot(tester, 'tutorial_l3_symmetry');
-    await tester.tap(_chip('Đối xứng'));
-    await _pumpFor(tester, 1000);
-    expect(g.symmetry, isTrue);
     expect(g.tutorial.step!.id, 'pick-cable');
-    // Lần đầu bật Đối xứng cũng hiện thẻ gợi ý.
-    expect(find.byKey(const ValueKey('tool-tip-card')), findsOneWidget);
+    expect(g.tutorial.focus!.spot, 'tray-cable');
   });
 
-  testWidgets('Màn 2: bước Góc nhìn rồi "kéo khớp" có nút Để sau', (
+  testWidgets('Màn 2: mở Góc nhìn rồi chuyển đến bước Chạy thử', (
     tester,
   ) async {
     final rig = await _enter(tester, level: 2);
@@ -324,16 +314,10 @@ void main() {
     await _pumpFor(tester, 1000);
     expect(g.tutorial.step!.id, 'view-angle');
     expect(g.tutorial.focus!.spot, 'tool-view');
-    expect(g.tutorial.wantsRail, isTrue);
     await rig.shot(tester, 'tutorial_l2_view_angle');
     await tester.tap(_chip('Góc nhìn'));
     await _pumpFor(tester, 1000);
     expect(g.viewPanelOpens, 1);
-    expect(g.tutorial.step!.id, 'move-joint');
-    expect(g.tutorial.focus!.action, TutorialAction.hold);
-    await rig.shot(tester, 'tutorial_l2_move_joint');
-    await tester.tap(find.text('Để sau'));
-    await _pumpFor(tester, 300);
     expect(g.tutorial.step!.id, 'run');
   });
 
@@ -348,13 +332,7 @@ void main() {
     expect(find.byType(ViewAngleControl), findsOneWidget);
     final panel = tester.getRect(find.byType(ViewAngleControl));
     final rail = tester.getRect(find.byType(BuildToolRail));
-    for (final k in [
-      'view-2d',
-      'view-3d',
-      'view-left',
-      'view-right',
-      'view-orbit',
-    ]) {
+    for (final k in ['view-2d', 'view-3d']) {
       final size = tester.getSize(find.byKey(ValueKey(k)));
       expect(size.width, greaterThanOrEqualTo(47.9), reason: k);
       expect(size.height, greaterThanOrEqualTo(47.9), reason: k);
@@ -365,7 +343,6 @@ void main() {
     for (final r in [
       tester.getRect(_chip('Tạm dừng')),
       tester.getRect(_chip('Hoàn tác')),
-      tester.getRect(find.byKey(const ValueKey('objectives-chip'))),
       tester.getRect(find.byType(SteamLeverButton)),
     ]) {
       expect(panel.overlaps(r), isFalse);
@@ -422,114 +399,44 @@ void main() {
     },
   );
 
-  group('thẻ gợi ý công cụ lần đầu dùng', () {
-    testWidgets('hiện một lần, "Hiểu rồi" tắt, lần sau không hiện', (
-      tester,
-    ) async {
-      final rig = await _enter(tester, level: 6);
-      final g = rig.game;
-      expect(find.byKey(const ValueKey('tool-tip-card')), findsNothing);
-      await tester.tap(_chip('Phân tích điểm yếu'));
-      await _pumpFor(tester, 300);
-      expect(g.analysis, isTrue);
-      expect(find.byKey(const ValueKey('tool-tip-card')), findsOneWidget);
-      await rig.shot(tester, 'hud_tool_tip_card');
-      await tester.tap(find.text('Hiểu rồi'));
-      await _pumpFor(tester, 300);
-      expect(find.byKey(const ValueKey('tool-tip-card')), findsNothing);
-      expect(g.tutorialStore.tipSeen(ToolTipId.analysis), isTrue);
-
-      await tester.tap(_chip('Phân tích điểm yếu'));
-      await _pumpFor(tester, 200);
-      await tester.tap(_chip('Phân tích điểm yếu'));
-      await _pumpFor(tester, 300);
-      expect(find.byKey(const ValueKey('tool-tip-card')), findsNothing);
-    });
-
-    testWidgets('chọn nhiều và chống chéo cũng có thẻ; tự tắt sau 9 giây', (
-      tester,
-    ) async {
-      final rig = await _enter(tester, level: 6);
-      final g = rig.game;
-      await tester.tap(_chip('Chọn nhiều'));
-      await _pumpFor(tester, 200);
-      expect(g.tutorial.tip, ToolTipId.multiSelect);
-      await _pumpFor(tester, 9500, stepMs: 250);
-      expect(g.tutorial.tip, isNull);
-      g.loadPreset(g.level.presetEvidence!.successful, 'mẫu');
-      await _pumpFor(tester, 300);
-      g.autoBrace();
-      expect(g.tutorial.tip, ToolTipId.autoBrace);
-      expect(g.braceUses, 1);
-      await _pumpFor(tester, 9500, stepMs: 250);
-    });
+  testWidgets('gợi ý mở đầu căn giữa rồi tự ẩn, lỗi mới vẫn hiện', (
+    tester,
+  ) async {
+    final rig = await _enter(tester, level: 6);
+    final idle = find.text('Chạm hai điểm hoặc kéo từ một neo để nối thanh');
+    expect(idle, findsOneWidget);
+    expect(tester.getCenter(idle).dx, closeTo(452, 1));
+    await _pumpFor(tester, 4400, stepMs: 200);
+    expect(idle, findsNothing);
+    rig.game.explainRunBlocked();
+    await _pumpFor(tester, 250);
+    expect(find.text('Cậu thợ nối hai bờ lại trước đã'), findsOneWidget);
+    await _pumpFor(tester, 3800, stepMs: 200);
+    expect(find.text('Cậu thợ nối hai bờ lại trước đã'), findsNothing);
   });
 
-  group('bảng công cụ bên trái', () {
-    testWidgets('nút đủ 48dp, đang bật có chấm sáng, giữ lâu hiện nhãn', (
+  testWidgets('bảng trái chỉ có Tháo dầm và Góc nhìn, hút điểm bật sẵn', (
       tester,
     ) async {
       final rig = await _enter(tester, level: 6);
       final g = rig.game;
-      for (final label in [
-        'Chọn nhiều',
-        'Dời khớp',
-        'Tháo dầm',
-        'Hút điểm',
-        'Thu bảng công cụ',
-        'Đối xứng',
-        'Phân tích điểm yếu',
-        'Chống chéo',
-        'Góc nhìn',
-        'Về khung mặc định',
-      ]) {
+    final rail = find.byType(BuildToolRail);
+    expect(
+      find.descendant(of: rail, matching: find.byType(WesternChip)),
+      findsNWidgets(2),
+    );
+    for (final label in ['Tháo dầm', 'Góc nhìn']) {
         final size = tester.getSize(_chip(label));
         expect(size.width, greaterThanOrEqualTo(47.9), reason: label);
         expect(size.height, greaterThanOrEqualTo(47.9), reason: label);
       }
-      // Hút điểm mặc định bật: có chấm; Đối xứng tắt: chưa có.
-      expect(find.byKey(const ValueKey('tool-on-snap')), findsOneWidget);
-      expect(find.byKey(const ValueKey('tool-on-symmetry')), findsNothing);
-      g.toggleSymmetry();
-      g.tutorial.dismissTip();
+    await tester.tap(_chip('Tháo dầm'));
       await _pumpFor(tester, 200);
-      expect(find.byKey(const ValueKey('tool-on-symmetry')), findsOneWidget);
-
-      // Giữ lâu: nhãn ngắn kèm trạng thái.
-      final gesture = await tester.startGesture(
-        tester.getCenter(_chip('Đối xứng')),
-      );
-      await tester.pump(const Duration(milliseconds: 700));
-      await gesture.up();
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byKey(const ValueKey('tool-hint')), findsOneWidget);
-      expect(find.textContaining('đang bật'), findsOneWidget);
-      await rig.shot(tester, 'hud_tool_longpress_hint');
-      await _pumpFor(tester, 3000, stepMs: 250);
-      expect(find.byKey(const ValueKey('tool-hint')), findsNothing);
-    });
-
-    testWidgets('thu gọn / mở rộng và nhớ lựa chọn', (tester) async {
-      final rig = await _enter(tester, level: 6);
-      final g = rig.game;
-      final open = tester.getRect(find.byType(BuildToolRail));
-      expect(open.width, closeTo(kRailExpandedWidth, 1));
-      expect(open.height, closeTo(kRailExpandedHeight, 1));
-      await tester.tap(_chip('Thu bảng công cụ'));
-      await _pumpFor(tester, 300);
-      expect(g.tutorialStore.railCollapsed, isTrue);
-      final closed = tester.getRect(find.byType(BuildToolRail));
-      expect(closed.width, closeTo(kRailCollapsedSize, 1));
-      expect(closed.height, closeTo(kRailCollapsedSize, 1));
-      await rig.shot(tester, 'hud_rail_collapsed');
-      await tester.tap(_chip('Mở bảng công cụ'));
-      await _pumpFor(tester, 300);
-      expect(g.tutorialStore.railCollapsed, isFalse);
-      expect(
-        tester.getRect(find.byType(BuildToolRail)).height,
-        closeTo(kRailExpandedHeight, 1),
-      );
-    });
+    expect(g.pointer.tool, EditToolMode.delete);
+    expect(_chip('Xong tháo dầm'), findsOneWidget);
+    await tester.tap(_chip('Xong tháo dầm'));
+    await _pumpFor(tester, 200);
+    expect(g.pointer.tool, EditToolMode.build);
   });
 
   testWidgets(
@@ -548,9 +455,6 @@ void main() {
             'tạm dừng': tester.getRect(_chip('Tạm dừng')),
             'hoàn tác': tester.getRect(_chip('Hoàn tác')),
             'xóa hết': tester.getRect(_chip('Xóa hết dầm')),
-            'mục tiêu': tester.getRect(
-              find.byKey(const ValueKey('objectives-chip')),
-            ),
           }.entries) {
             expect(
               notice.overlaps(entry.value),
@@ -576,11 +480,9 @@ void main() {
         final pause = tester.getRect(_chip('Tạm dừng'));
         final undo = tester.getRect(_chip('Hoàn tác'));
         final clear = tester.getRect(_chip('Xóa hết dầm'));
-        final goals = tester.getRect(
-          find.byKey(const ValueKey('objectives-chip')),
-        );
+        expect(find.byKey(const ValueKey('objectives-chip')), findsNothing);
 
-        for (final r in [rail, lever, pause, undo, clear, goals, ...glyphs]) {
+        for (final r in [rail, lever, pause, undo, clear, ...glyphs]) {
           expect(
             screen.expandToInclude(r),
             screen,
@@ -591,7 +493,6 @@ void main() {
           'khay': [lever, ...glyphs],
           'tạm dừng': [pause],
           'hoàn tác': [undo, clear],
-          'mục tiêu': [goals],
         };
         others.forEach((name, rects) {
           for (final r in rects) {
@@ -602,8 +503,6 @@ void main() {
             );
           }
         });
-        expect(goals.overlaps(undo), isFalse, reason: reason);
-        expect(goals.overlaps(lever), isFalse, reason: reason);
         for (final a in glyphs) {
           expect(
             a.overlaps(lever),
@@ -635,57 +534,12 @@ void main() {
             reason: '$reason SkinBox',
           );
         }
-        if (level.id == 1 || level.id == 5 || level.id == 7 || level.id == 12) {
+        if (level.id == 1 || level.id == 5 || level.id == 7 || level.id == 10) {
           await rig.shot(tester, 'hud_layout_level_${level.id}');
         }
       }
     },
   );
-
-  testWidgets('mục tiêu phụ: thẻ gọn có ô tích, chạm mở danh sách', (
-    tester,
-  ) async {
-    final rig = await _enter(
-      tester,
-      level: 1,
-      prefs: {
-        'quests_1': ['time'],
-      },
-    );
-    final g = rig.game;
-    g.tutorial.skip();
-    await _pumpFor(tester, 200);
-    expect(g.level.sideQuests.length, 3);
-    expect(find.text('1/3'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('objectives-chip')));
-    await _pumpFor(tester, 200);
-    expect(find.text('Qua trong 4,5 s'), findsOneWidget);
-    final ticks = find.byWidgetPredicate(
-      (w) => w is WesternIcon && w.icon == WesternIconId.checkBox,
-    );
-    expect(ticks, findsAtLeastNWidgets(1), reason: 'có mục tiêu đã đạt');
-    await rig.shot(tester, 'hud_objectives_open');
-  });
-
-  testWidgets('mục tiêu "chỉ dùng vật liệu" báo vi phạm ngay khi xây', (
-    tester,
-  ) async {
-    final rig = await _enter(tester, level: 3);
-    final g = rig.game;
-    g.tutorial.skip();
-    g.loadPreset([
-      for (final b in g.level.presetEvidence!.successful)
-        if (b.material.isRoadSurface || b.material == BridgeMaterial.wood) b,
-    ], 'x');
-    final quest = g.level.sideQuests.firstWhere(
-      (q) => q.type == QuestType.onlyMaterials,
-    );
-    expect(quest, isNotNull);
-    await _pumpFor(tester, 200);
-    await tester.tap(find.byKey(const ValueKey('objectives-chip')));
-    await _pumpFor(tester, 200);
-    expect(tester.takeException(), isNull);
-  });
 
   group('chạy thử và kết quả', () {
     testWidgets('thanh điều khiển, tiến độ chuyến xe, đồng hồ áp lực', (
@@ -742,7 +596,7 @@ void main() {
     });
 
     testWidgets(
-      'qua màn: đóng dấu, tiền thưởng, mục tiêu có dấu tích, Màn tiếp theo',
+      'qua màn: đóng dấu, tiền thưởng và nút Màn tiếp theo',
       (tester) async {
         final rig = await _enter(tester);
         final g = rig.game;
@@ -765,7 +619,7 @@ void main() {
                 w is Text &&
                 (w.data ?? '').toLowerCase().contains('mục tiêu phụ'),
           ),
-          findsOneWidget,
+          findsNothing,
         );
         for (final label in ['Bản đồ', 'Xem lại', 'Sửa cầu', 'Màn tiếp theo']) {
           expect(find.text(label), findsOneWidget, reason: label);

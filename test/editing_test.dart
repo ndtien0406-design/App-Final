@@ -45,7 +45,10 @@ Level _work(List<Beam> beams) => Lattice.sync(_base, beams);
 void main() {
   final start = _base.anchors.firstWhere((a) => a.id == _base.startAnchorId);
 
-  group('snap', () {
+  group('snap tự do (EditOps.gridOnly = false)', () {
+    setUp(() => EditOps.gridOnly = false);
+    tearDown(() => EditOps.gridOnly = true);
+
     test('khớp có sẵn thắng điểm lưới và điểm tự do', () {
       final r = EditOps.snap(_base, const [], 0.12, 2.1, radius: 0.45);
       expect(r.kind, SnapKind.joint);
@@ -169,6 +172,69 @@ void main() {
         axisX: axis,
       );
       expect(r.x, closeTo(axis, 1e-9));
+    });
+  });
+
+  group('snap chỉ lưới + neo cố định (mặc định)', () {
+    test('mặc định: chỉ-lưới bật, neo đất tự do tắt', () {
+      expect(EditOps.gridOnly, isTrue);
+      expect(Terrain.freeAnchoring, isFalse);
+    });
+
+    test('ngón tay giữa hai nút vẫn bị kéo về một nút lưới', () {
+      // (1.2, 1.3) cách nút (1.0, 1.5) và (1.5, 1.5)... luôn ghim vào nút gần nhất.
+      final r = EditOps.snap(_base, const [], 1.2, 1.3, radius: 0.45);
+      expect(r.x, closeTo(1.0, 1e-9));
+      expect(r.y, closeTo(1.5, 1e-9));
+      expect(r.kind, SnapKind.grid);
+      final r2 = EditOps.snap(_base, const [], 1.3, 1.3, radius: 0.45);
+      expect(r2.x, closeTo(1.5, 1e-9));
+    });
+
+    test('neo cố định thắng nút lưới gần đó', () {
+      final r = EditOps.snap(_base, const [], 0.12, 2.1, radius: 0.45);
+      expect(r.kind, SnapKind.joint);
+      expect(r.anchor.id, start.id);
+    });
+
+    test('không còn trung điểm, góc tròn, thẳng hàng, điểm tự do', () {
+      final m = _add(_base, const [], start, _at(_base, 2.0, 2.0), BridgeMaterial.wood);
+      final r = EditOps.snap(_base, m, 1.03, 1.97, radius: 0.45, from: start);
+      expect(r.kind, isNot(SnapKind.midpoint));
+      expect(r.kind, isNot(SnapKind.angle));
+      expect(r.kind, isNot(SnapKind.align));
+      expect(r.kind, isNot(SnapKind.free));
+      expect(r.x, closeTo(1.0, 1e-9));
+    });
+
+    test('ngẫu nhiên: kết quả luôn là nút lưới hoặc neo/khớp có sẵn', () {
+      final nodes = {
+        for (final p in Lattice.points(_base)) (p.x, p.y),
+        for (final a in _base.anchors) (a.x, a.y),
+      };
+      var seed = 12345;
+      double rnd() {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed / 0x7fffffff;
+      }
+
+      final area = Lattice.buildArea(_base);
+      for (var i = 0; i < 600; i++) {
+        final x = area.left - 0.4 + rnd() * (area.right - area.left + 0.8);
+        final y = area.top - 0.4 + rnd() * (area.bottom - area.top + 0.8);
+        final r = EditOps.snap(_base, const [], x, y, radius: 0.3 + rnd() * 0.3);
+        final onNode = nodes.any(
+          (n) => (n.$1 - r.x).abs() < 1e-6 && (n.$2 - r.y).abs() < 1e-6,
+        );
+        final onSteppedGrid =
+            ((r.x / Lattice.step).round() * Lattice.step - r.x).abs() < 1e-6 &&
+            ((r.y / Lattice.step).round() * Lattice.step - r.y).abs() < 1e-6;
+        expect(
+          onNode || onSteppedGrid,
+          isTrue,
+          reason: '($x,$y) -> (${r.x},${r.y}) ${r.kind}',
+        );
+      }
     });
   });
 

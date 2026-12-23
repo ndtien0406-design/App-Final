@@ -109,7 +109,7 @@ Future<Map<String, Object>> _scenario(String weather, String ctx) async {
       be.now += 100;
       music.step(100);
       sfx.setStrain(0.7, material: BridgeMaterial.wood);
-      sfx.wheels(_veh(x + 0.2), x, 0.1, 0, 200, 0.85, 0);
+      sfx.wheels(_veh(x + 0.2), x, 0.1, 0, 200, 0.85);
       x += 0.2;
       await _settle();
     }

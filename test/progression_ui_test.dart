@@ -173,14 +173,15 @@ void main() {
     }
   });
 
-  testWidgets('menu chính: huy hiệu cấp, nút Thành tích và Hồ sơ', (
+  testWidgets('menu chính: huy hiệu cấp và nút Hồ sơ chung', (
     tester,
   ) async {
     await _loadFonts(tester);
     final key = GlobalKey();
     await _pump(tester, key, _rich(), (g) => MainMenuScreen(game: g));
     expect(find.text('Quản đốc'), findsOneWidget);
-    for (final label in ['Sổ thành tích', 'Hồ sơ']) {
+    expect(find.byWidgetPredicate((w) => w is SquareButton && w.label == 'Sổ thành tích'), findsNothing);
+    for (final label in ['Hồ sơ']) {
       final btn = find.byWidgetPredicate(
         (w) => w is SquareButton && w.label == label,
       );
@@ -252,9 +253,11 @@ void main() {
     final svc = AchievementService.forStore(game.store);
     await tester.tap(
       find.byWidgetPredicate(
-        (w) => w is SquareButton && w.label == 'Sổ thành tích',
+        (w) => w is SquareButton && w.label == 'Hồ sơ',
       ),
     );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Thành tích'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Sổ thành tích'), findsOneWidget);
     expect(find.text('Mẻ cầu đầu tiên'), findsOneWidget);

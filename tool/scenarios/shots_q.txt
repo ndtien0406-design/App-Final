@@ -1,4 +1,2 @@
-L5-rain | screen=build level=5 q=medium hour=auto wx=rain view=flat warm=4 meas=6
-L11-run | screen=run level=11 q=medium hour=sunset wx=day warm=4 meas=6
-L12-storm | screen=build level=12 q=medium hour=night wx=storm view=flat warm=4 meas=6
+L10-run | screen=run level=10 q=medium warm=4 meas=6
 menu | screen=menu q=medium warm=4 meas=6

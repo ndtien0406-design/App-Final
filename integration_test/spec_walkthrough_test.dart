@@ -96,11 +96,11 @@ Future<void> _buildPhase(_Walk w, Store store) async {
 
   // ---- Khởi động và điều hướng (REQ-G2) ----
   await w.shot('khoi-dong', 'G2', 'App vừa mở: ra màn hình chính, không treo.');
-  await w.shot('menu-chinh', 'G2', 'Menu chính: Chơi tiếp, Sổ thành tích, Hồ sơ, Cài đặt.');
+  await w.shot('menu-chinh', 'G2', 'Menu chính: Chơi tiếp, Hồ sơ, Cài đặt.');
   g.goTo(AppScreen.map);
   await w.pump(900);
   w.check(g.screen == AppScreen.map, 'không mở được bản đồ màn');
-  await w.shot('ban-do-12-man', 'REQ-1/G2', 'Bản đồ 12 màn, mỗi màn một ải khác nhau.');
+  await w.shot('ban-do-10-man', 'REQ-1/G2', 'Bản đồ 10 màn, mỗi màn một ải khác nhau.');
 
   // ---- Vào màn 1 ----
   g.play(_l1, showIntro: false);
@@ -123,7 +123,7 @@ Future<void> _buildPhase(_Walk w, Store store) async {
   // Bảng kê vật tư ngay lúc đang xây (chưa Test).
   await w.tapKey('open-materials');
   await w.pump(500);
-  await w.shot('bang-ke-vat-tu-truoc-khi-test', 'REQ-7', 'Bảng kê vật tư: từng thanh, giá thanh, phụ phí neo, tổng — mở được trước khi chạy Test.');
+  await w.shot('bang-ke-vat-tu-truoc-khi-test', 'REQ-7', 'Bảng kê vật tư: từng thanh, vật liệu, chiều dài, chi phí và tổng — mở được trước khi chạy Test.');
   g.panel = null;
   await w.pump(400);
 
@@ -149,10 +149,11 @@ Future<void> _buildPhase(_Walk w, Store store) async {
 
   // ---- REQ-2: chọn thanh để xóa, hoàn tác ----
   final before = g.beams.length;
+  await w.tapChip('Tháo dầm');
+  await w.pump(300);
+  await w.shot('chon-thanh-de-xoa', 'REQ-2', 'Bật Tháo dầm rồi chạm vào thanh muốn xóa.');
   await w.tapAt(w.at(1.5, 2.0));
   await w.pump(300);
-  await w.shot('chon-thanh-de-xoa', 'REQ-2', 'Chạm giữa thanh để chọn (thanh sáng lên).');
-  await w.tapChip('Xóa phần chọn');
   w.check(g.beams.length == before - 1, 'xóa thanh đã chọn không có tác dụng');
   await w.shot('da-xoa-thanh', 'REQ-2/4', 'Đã xóa thanh: HUD cập nhật ngân sách còn lại.');
   await w.tapChip('Hoàn tác');
@@ -163,7 +164,7 @@ Future<void> _buildPhase(_Walk w, Store store) async {
   g.loadPreset(ev.disconnected, 'đứt');
   await w.pump(500);
   await w.tapKey('check-bridge');
-  await w.shot('test-khong-noi-lien', 'REQ-5/7', 'Minh chứng (i): thiết kế đứt. Nút Kiểm tra nêu điều kiện, đánh dấu đỏ chỗ đứt.');
+  await w.shot('test-khong-noi-lien', 'REQ-5/7', 'Minh chứng (i): thiết kế đứt. Nút Kiểm tra nêu điều kiện, đánh dấu đầu đoạn mặt đường cần nối tiếp.');
 
   g.loadPreset(ev.overBudget, 'vượt');
   await w.pump(500);
@@ -237,22 +238,6 @@ Future<void> _buildPhase(_Walk w, Store store) async {
   await w.pump(800);
 
   // ---- REQ-G3: kiểm tra dữ liệu nhập ----
-  g.editing = null;
-  g.panel = AppPanel.editor;
-  await w.pump(900);
-  final nameField = find.byType(EditableText).first;
-  await w.tester.enterText(nameField, '');
-  await w.pump(300);
-  await w.shot('trinh-chinh-ten-rong', 'REQ-G3', 'Trình tạo màn: tên rỗng -> lỗi ngay tại ô, nút Lưu bị khóa.');
-  await w.tester.enterText(nameField, 'a' * 55);
-  await w.pump(300);
-  await w.shot('trinh-chinh-ten-qua-dai', 'REQ-G3', 'Tên quá 40 ký tự -> báo "dài quá 15 ký tự", bộ đếm 55/40.');
-  await w.tester.enterText(nameField, 'Cầu 😀 lạ');
-  await w.pump(300);
-  await w.shot('trinh-chinh-ky-tu-la', 'REQ-G3', 'Ký tự lạ (emoji) -> báo lỗi tại ô.');
-  g.panel = null;
-  await w.pump(400);
-
   g.panel = AppPanel.settings;
   await w.pump(900);
   await w.shot('cai-dat', 'REQ-G4', 'Cài đặt: âm thanh, chế độ xây, Tên cậu thợ.');

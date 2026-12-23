@@ -704,9 +704,8 @@ class EditOps {
         beams,
       );
     }
-    final h = src.hydraulicTargetStrain;
-    final n1 = h == null ? b1 : b1.copyWith(hydraulicTargetStrain: h);
-    final n2 = h == null ? b2 : b2.copyWith(hydraulicTargetStrain: h);
+    final n1 = b1;
+    final n2 = b2;
     final out = <Beam>[];
     for (final b in beams) {
       if (b.id == beamId) {
@@ -870,7 +869,6 @@ class EditOps {
       length: chk.length,
       cost: chk.cost,
       material: beam.material,
-      hydraulicTargetStrain: beam.hydraulicTargetStrain,
     );
   }
 
@@ -968,7 +966,6 @@ class EditOps {
         length: chk.length,
         cost: chk.cost,
         material: b.material,
-        hydraulicTargetStrain: b.hydraulicTargetStrain,
       );
       out.add(nb);
       added.add(nb);

@@ -32,15 +32,13 @@ class TutorialFocus {
   final String? fromId;
   final String? toId;
 
-  /// Mã vùng trên HUD (xem `TutorialSpot`): `tray-wood`, `run`, `tool-symmetry`...
+  /// Mã vùng trên HUD (xem `TutorialSpot`): `tray-wood`, `run`, `tool-view`...
   final String? spot;
 }
 
 /// Ảnh chụp bộ đếm lúc vào bước, để biết người chơi vừa làm gì mới.
 class TutorialBaseline {
-  const TutorialBaseline({this.moves = 0, this.braces = 0, this.views = 0});
-  final int moves;
-  final int braces;
+  const TutorialBaseline({this.views = 0});
   final int views;
 }
 
@@ -147,18 +145,6 @@ TutorialFocus? _supportFocus(GameViewModel g) {
   return null;
 }
 
-TutorialFocus? _holdFocus(GameViewModel g) {
-  final byId = {for (final a in g.level.anchors) a.id: a};
-  for (final b in g.beams) {
-    if (!b.material.isRoadSurface) continue;
-    for (final id in [b.fromId, b.toId]) {
-      final a = byId[id];
-      if (a != null && Lattice.isFree(a)) return TutorialFocus.hold(id);
-    }
-  }
-  return null;
-}
-
 TutorialStep _deckStep(String text, {String id = 'deck'}) => TutorialStep(
   id: id,
   text: text,
@@ -196,7 +182,7 @@ List<TutorialStep> tutorialStepsFor(Level level, {bool hasPlan = true}) {
       return [
         TutorialStep(
           id: 'deck-start',
-          text: 'Chạm bờ đất để neo, kéo sang phải nối mặt đường.',
+          text: 'Kéo từ điểm neo ở bờ trái, nối mặt đường sang phải.',
           done: (g, _) => _hasRoad(g),
           focus: _deckFocus,
         ),
@@ -218,29 +204,16 @@ List<TutorialStep> tutorialStepsFor(Level level, {bool hasPlan = true}) {
         _supportStep('Neo gỗ vào đất bên dưới, chống thành tam giác.'),
         TutorialStep(
           id: 'view-angle',
-          text: 'Bấm Góc nhìn để xem cầu 2D hay 3D nghiêng nè.',
+          text: 'Mở Góc nhìn để chọn 2D hoặc 3D.',
           optional: true,
           done: (g, base) => g.viewPanelOpens > base.views,
           focus: (_) => const TutorialFocus.spot('tool-view'),
-        ),
-        TutorialStep(
-          id: 'move-joint',
-          text: 'Giữ ngón vào khớp sáng rồi kéo để nhích nó.',
-          optional: true,
-          done: (g, base) => g.moveCommits > base.moves,
-          focus: _holdFocus,
         ),
         _runStep(),
       ];
     case 3:
       return [
         _deckStep('Sông xiết quá: trải mặt đường qua hai bờ trước.'),
-        TutorialStep(
-          id: 'symmetry',
-          text: 'Bật Đối xứng: xây nửa cầu, nửa kia tự theo.',
-          done: (g, _) => g.symmetry,
-          focus: (_) => const TutorialFocus.spot('tool-symmetry'),
-        ),
         _pickStep(
           BridgeMaterial.cable,
           'Chọn Cáp: nhẹ, rẻ, kéo căng gánh được xe tải.',
@@ -256,20 +229,6 @@ List<TutorialStep> tutorialStepsFor(Level level, {bool hasPlan = true}) {
           'Xe cứu hỏa nặng lắm. Chọn Thép ở hòm dưới.',
         ),
         _supportStep('Neo thép vào chân trụ và bờ, chống từng nhịp.'),
-        TutorialStep(
-          id: 'analysis',
-          text: 'Bật Phân tích: thanh càng đỏ càng dễ gãy.',
-          optional: true,
-          done: (g, _) => g.analysis,
-          focus: (_) => const TutorialFocus.spot('tool-analysis'),
-        ),
-        TutorialStep(
-          id: 'brace',
-          text: 'Ô vuông lỏng? Bấm Chống chéo cho máy thêm chéo.',
-          optional: true,
-          done: (g, base) => g.braceUses > base.braces,
-          focus: (_) => const TutorialFocus.spot('tool-brace'),
-        ),
         _runStep(),
       ];
   }
@@ -277,7 +236,7 @@ List<TutorialStep> tutorialStepsFor(Level level, {bool hasPlan = true}) {
     return [
       TutorialStep(
         id: 'free',
-        text: 'Chạm bờ đất để neo, kéo ra để nối thanh.',
+        text: 'Kéo từ điểm neo ra, thả ở nút lưới để nối thanh.',
         done: (g, _) => g.beams.isNotEmpty,
       ),
       _runStep('Nối liền hai bờ rồi bấm Chạy thử nghen.'),
@@ -288,10 +247,10 @@ List<TutorialStep> tutorialStepsFor(Level level, {bool hasPlan = true}) {
       .map((b) => b.material)
       .firstOrNull;
   return [
-    _deckStep('Chạm bờ đất để neo, kéo nối mặt đường qua bờ kia.'),
+    _deckStep('Kéo từ điểm neo ở bờ, nối mặt đường qua bờ kia.'),
     if (support != null)
       _pickStep(support, 'Chọn ${support.shortName} ở hòm dụng cụ nè.'),
-    _supportStep('Neo vào đất, kéo thanh chống mặt đường.'),
+    _supportStep('Kéo từ điểm neo hay nút lưới, dựng thanh chống mặt đường.'),
     _runStep(),
   ];
 }
@@ -335,9 +294,6 @@ class TutorialController extends ChangeNotifier {
       _active && _index < _steps.length ? _steps[_index] : null;
   TutorialFocus? get focus => _celebrating ? null : step?.focus?.call(game);
 
-  /// Bước hiện tại đang chỉ vào một công cụ ở bảng trái (cần mở bảng ra).
-  bool get wantsRail => focus?.spot?.startsWith('tool-') ?? false;
-
   ToolTipId? get tip => _tip;
 
   /// Gọi khi người chơi chọn màn mới (hoặc vào màn).
@@ -355,7 +311,6 @@ class TutorialController extends ChangeNotifier {
   }
 
   bool _eligible(Level level) =>
-      !level.isCustom &&
       level.id >= 1 &&
       level.id <= 4 &&
       !store.levelDone(level.id) &&
@@ -376,11 +331,7 @@ class TutorialController extends ChangeNotifier {
     notifyListeners();
   }
 
-  TutorialBaseline _snapshot() => TutorialBaseline(
-    moves: game.moveCommits,
-    braces: game.braceUses,
-    views: game.viewPanelOpens,
-  );
+  TutorialBaseline _snapshot() => TutorialBaseline(views: game.viewPanelOpens);
 
   void _onGame() {
     if (!_handled) {

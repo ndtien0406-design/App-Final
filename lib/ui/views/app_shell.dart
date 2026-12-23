@@ -4,10 +4,8 @@ import 'package:flutter/scheduler.dart';
 import '../../core/api.dart';
 import '../../data/store.dart';
 import '../../scene/quarry_scene.dart';
-import '../../scene/weather.dart';
 import '../theme/western_theme.dart';
 import '../view_models/game_view_model.dart';
-import 'level_editor.dart';
 import 'level_wipe.dart';
 import 'paper_roll.dart';
 import 'menu_screens.dart';
@@ -36,6 +34,7 @@ List<Object?> gameSignature(GameViewModel g) => [
   g.replay.length,
   g.levelEntry,
   g.message,
+  g.checkResult,
   g.beams,
   g.beams.length,
   g.editStamp,
@@ -54,11 +53,7 @@ List<Object?> gameSignature(GameViewModel g) => [
   g.sfxVolume,
   g.vibration,
   g.unlockAll,
-  g.autoTruss,
-  g.symmetry,
-  g.snapAssist,
   g.showAnchorHints,
-  g.customLevels,
   g.stressMap,
   g.braceHints,
   g.popJoints,
@@ -90,7 +85,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Ticker _simTicker;
-  late final WeatherCycle _weather;
   Duration? _lastSimTick;
   List<Object?>? _gameSig;
 
@@ -108,7 +102,6 @@ class _AppShellState extends State<AppShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _weather = WeatherCycle()..addListener(_onWeatherChanged);
     _shown = widget.game.screen;
     _syncGuideDefaults();
     widget.game.addListener(_onGameChanged);
@@ -185,7 +178,6 @@ class _AppShellState extends State<AppShell>
     setState(() {});
   }
 
-  void _onWeatherChanged() => setState(() {});
 
   void _syncSimTicker() {
     final shouldTick = widget.game.sim != null;
@@ -223,7 +215,6 @@ class _AppShellState extends State<AppShell>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _weather.dispose();
     widget.game.removeListener(_onGameChanged);
     widget.game.pointer.removeListener(_onPointerChanged);
     _simTicker.dispose();
@@ -283,7 +274,6 @@ class _AppShellState extends State<AppShell>
                 game: game,
                 screen: _shown,
                 showGuide: _showGuide,
-                weather: _weather.value,
               ),
             if (playing)
               TweenAnimationBuilder<double>(
@@ -351,7 +341,7 @@ class _AppShellState extends State<AppShell>
             ),
             // Bảng trượt vào/ra (cài đặt, tạm dừng, bảng kê, kịch bản, chỉnh
             // màn, báo cáo): nền tối dần + tấm bảng trượt, xem PanelHost.
-            PanelHost(id: game.panel, child: _buildPanel(game, pointer)),
+            PanelHost(id: game.panel, child: _buildPanel(game)),
             if (game.levelEntry != null)
               LevelWipe(
                 key: ObjectKey(game.levelEntry),
@@ -365,7 +355,7 @@ class _AppShellState extends State<AppShell>
     );
   }
 
-  Widget _buildPanel(GameViewModel game, PointerState pointer) {
+  Widget _buildPanel(GameViewModel game) {
     void close() => game.panel = null;
     switch (game.panel) {
       case null:
@@ -380,10 +370,6 @@ class _AppShellState extends State<AppShell>
         return PauseMenu(
           key: const ValueKey<AppPanel>(AppPanel.pause),
           game: game,
-          onSplit: () {
-            pointer.reset();
-            pointer.tool = EditToolMode.split;
-          },
           onClose: close,
         );
       case AppPanel.materials:
@@ -460,12 +446,6 @@ class _AppShellState extends State<AppShell>
           game: game,
           onClose: close,
         );
-      case AppPanel.editor:
-        return LevelEditorSheet(
-          key: const ValueKey<AppPanel>(AppPanel.editor),
-          game: game,
-          onClose: close,
-        );
       case AppPanel.report:
         return ReportSheet(
           key: const ValueKey<AppPanel>(AppPanel.report),
@@ -506,7 +486,6 @@ class _GameSceneLayer extends StatefulWidget {
     required this.game,
     required this.screen,
     required this.showGuide,
-    required this.weather,
   });
 
   final GameViewModel game;
@@ -515,7 +494,6 @@ class _GameSceneLayer extends StatefulWidget {
   /// `game.screen`: trong lúc rèm kéo xuống cảnh giữ nguyên chế độ cũ.
   final AppScreen screen;
   final bool showGuide;
-  final WeatherKind weather;
 
   @override
   State<_GameSceneLayer> createState() => _GameSceneLayerState();
@@ -528,7 +506,6 @@ class _GameSceneLayerState extends State<_GameSceneLayer> {
 
   GameViewModel get game => widget.game;
   bool get showGuide => widget.showGuide;
-  WeatherKind get weather => widget.weather;
 
   @override
   void initState() {
@@ -626,7 +603,7 @@ class _GameSceneLayerState extends State<_GameSceneLayer> {
       ghost: ghost,
       cameraMode: game.outcome == null ? game.cameraMode : CameraMode.overview,
       showcase: menu,
-      weather: weather,
+      daylightOnly: true,
       onAnchorsProjected: (anchors) => pointer.anchors = anchors,
       buildCamera: pointer.camera,
       buildMarks: editingBridge

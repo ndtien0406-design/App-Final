@@ -34,16 +34,7 @@ WorldInfo? worldOf(Level level) {
   return null;
 }
 
-String levelTag(Level level) =>
-    level.isCustom ? 'Màn tự tạo' : 'Màn ${level.id}';
-
-WesternIconId questIcon(QuestType type) => switch (type) {
-  QuestType.finishWithin => WesternIconId.timer,
-  QuestType.peakStressAtMost => WesternIconId.speed,
-  QuestType.onlyMaterials => WesternIconId.layers,
-  QuestType.buildHeight => WesternIconId.height,
-  QuestType.collapseAtLeast => WesternIconId.warning,
-};
+String levelTag(Level level) => level.tag;
 
 String compactQuest(SideQuest quest) => switch (quest.type) {
   QuestType.finishWithin =>
@@ -82,37 +73,12 @@ Widget _enterTransition({
   );
 }
 
-/// Số thành phần hiện lần lượt ở menu chính (biển, Chơi tiếp, 5 nút hàng dưới).
-const int _kMenuItems = 7;
+/// Số thành phần hiện lần lượt ở menu chính (biển, Chơi tiếp, 4 nút hàng dưới).
+const int _kMenuItems = 6;
 
 /// Bản đồ: thanh trên cùng rồi tới tấm bản đồ kho báu.
 const int _kMapItems = 3;
 
-class QuestLine extends StatelessWidget {
-  const QuestLine({super.key, required this.title, required this.done});
-  final String title;
-  final bool done;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        WesternIcon(
-          icon: done
-              ? WesternIconId.checkBox
-              : WesternIconId.checkBoxOutlineBlank,
-          label: done ? 'Đã đạt' : 'Chưa đạt',
-          size: 17,
-          tint: done ? kGo : kMute,
-        ),
-        const SizedBox(width: 6),
-        Expanded(child: WesternLabel(title, color: kInk, size: 11)),
-      ],
-    );
-  }
-}
-
-// ---- Main Menu ----
 class MainMenuScreen extends StatefulWidget {
   const MainMenuScreen({super.key, required this.game});
   final GameViewModel game;
@@ -354,48 +320,35 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                                     progress: p,
                                     index: 4,
                                     child: ListenableBuilder(
-                                    listenable: achievements,
-                                    builder: (context, _) => Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        SquareButton(
-                                          icon: WesternIconId.emojiEvents,
-                                          label: 'Sổ thành tích',
-                                          onClick: () => setState(
-                                            () => _section =
-                                                ProgressSection.ledger,
-                                          ),
-                                          skin: SkinKind.leather,
-                                        ),
-                                        if (achievements.unseenCount > 0)
-                                          Positioned(
-                                            right: -5,
-                                            top: -7,
-                                            child: _NewDot(
-                                              achievements.unseenCount,
+                                      listenable: achievements,
+                                      builder: (context, _) => Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          SquareButton(
+                                            icon: WesternIconId.barChart,
+                                            label: 'Hồ sơ',
+                                            onClick: () => setState(
+                                              () => _section =
+                                                  ProgressSection.profile,
                                             ),
+                                            skin: SkinKind.leather,
                                           ),
-                                      ],
-                                    ),
+                                          if (achievements.unseenCount > 0)
+                                            Positioned(
+                                              right: -5,
+                                              top: -7,
+                                              child: _NewDot(
+                                                achievements.unseenCount,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: Space.s),
                                   _enterTransition(
                                     progress: p,
                                     index: 5,
-                                    child: SquareButton(
-                                      icon: WesternIconId.barChart,
-                                      label: 'Hồ sơ',
-                                      onClick: () => setState(
-                                        () => _section = ProgressSection.profile,
-                                      ),
-                                      skin: SkinKind.leather,
-                                    ),
-                                  ),
-                                  const SizedBox(width: Space.s),
-                                  _enterTransition(
-                                    progress: p,
-                                    index: 6,
                                     child: SquareButton(
                                       icon: WesternIconId.settings,
                                       label: 'Cài đặt',
@@ -458,7 +411,7 @@ class _NewDot extends StatelessWidget {
 }
 
 // ---- Level Map ----
-/// Một tấm bản đồ kho báu chứa cả 10 màn; "Màn tự tạo" là lối vào riêng.
+/// Bản đồ kho báu chứa cả 10 màn.
 class LevelMapScreen extends StatefulWidget {
   const LevelMapScreen({super.key, required this.game});
   final GameViewModel game;
@@ -472,7 +425,6 @@ class _LevelMapScreenState extends State<LevelMapScreen>
   String? _notice;
   String _lastNotice = '';
   Timer? _noticeTimer;
-  bool _showCustom = false;
   ProgressSection? _section;
 
   late final AnimationController _appear = AnimationController(
@@ -550,7 +502,6 @@ class _LevelMapScreenState extends State<LevelMapScreen>
                           done: done.length,
                           total: levels.length,
                           stars: earned,
-                          onCustom: () => setState(() => _showCustom = true),
                           onProfile: () => setState(
                             () => _section = ProgressSection.profile,
                           ),
@@ -588,11 +539,6 @@ class _LevelMapScreenState extends State<LevelMapScreen>
               ),
             ),
           ),
-          if (_showCustom)
-            _CustomLevelsSheet(
-              game: game,
-              onClose: () => setState(() => _showCustom = false),
-            ),
           if (_section != null)
             Positioned.fill(
               child: ProgressOverlay(
@@ -700,14 +646,13 @@ class _LevelMapScreenState extends State<LevelMapScreen>
   }
 }
 
-/// Thanh trên cùng: quay lại, biển "Chọn màn", tiến độ tổng, lối vào màn tự tạo.
+/// Thanh trên cùng: quay lại, biển "Chọn màn", tiến độ tổng.
 class _MapHeader extends StatelessWidget {
   const _MapHeader({
     required this.game,
     required this.done,
     required this.total,
     required this.stars,
-    required this.onCustom,
     required this.onProfile,
   });
 
@@ -715,7 +660,6 @@ class _MapHeader extends StatelessWidget {
   final int done;
   final int total;
   final int stars;
-  final VoidCallback onCustom;
   final VoidCallback onProfile;
 
   @override
@@ -753,6 +697,7 @@ class _MapHeader extends StatelessWidget {
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -777,13 +722,6 @@ class _MapHeader extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: Space.l),
-          SecondaryButton(
-            text: 'Màn tự tạo',
-            icon: WesternIconId.build,
-            dark: true,
-            onClick: onCustom,
           ),
         ],
       ),
@@ -1013,172 +951,6 @@ class _PosterQuest extends StatelessWidget {
   );
 }
 
-/// Danh sách màn tự tạo: mở từ nút "Màn tự tạo" trên thanh trên cùng.
-class _CustomLevelsSheet extends StatelessWidget {
-  const _CustomLevelsSheet({required this.game, required this.onClose});
-  final GameViewModel game;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final height = MediaQuery.sizeOf(context).height;
-    return WesternScrim(
-      onDismiss: onClose,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 660,
-          maxHeight: math.max(160.0, height - 2 * Space.xl - 16),
-        ),
-        child: WorkshopSurface(
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 8, bottom: 6),
-                child: Row(
-                  children: [
-                    const WesternIcon(
-                      icon: WesternIconId.build,
-                      size: 23,
-                      tint: kActionGold,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          WesternLabel(
-                            '${game.customLevels.length} màn đã tạo',
-                            size: 12,
-                            color: kCommandMute,
-                          ),
-                          const WesternHeading(
-                            'Màn của bạn',
-                            color: kCream,
-                            size: 22,
-                          ),
-                        ],
-                      ),
-                    ),
-                    SquareButton(
-                      icon: WesternIconId.close,
-                      label: 'Đóng danh sách',
-                      onClick: onClose,
-                      tint: kCream,
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: WorkshopPaper(
-                  padding: EdgeInsets.zero,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(12),
-                    child: Wrap(
-                      spacing: Space.m,
-                      runSpacing: Space.m,
-                      children: [
-                        for (final level in game.customLevels)
-                          SizedBox(
-                            width: 150,
-                            child: _CustomTile(game: game, level: level),
-                          ),
-                        SizedBox(
-                          width: 150,
-                          child: _AddStationWidget(
-                            onClick: () {
-                              game.editing = null;
-                              game.panel = AppPanel.editor;
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CustomTile extends StatelessWidget {
-  const _CustomTile({required this.game, required this.level});
-  final GameViewModel game;
-  final Level level;
-
-  @override
-  Widget build(BuildContext context) {
-    final record = game.store.progress(level.id);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            UiSound.confirm();
-            game.play(level);
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _StationBadge(
-                level: level,
-                open: true,
-                current: level.id == game.level.id,
-                done: record.isCompleted,
-              ),
-              const SizedBox(height: 2),
-              StarsRow(count: record.starsEarned, size: 14),
-              const SizedBox(height: 4),
-              AgedPaperBox(
-                rivets: false,
-                seed: level.id,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Text(
-                    level.title,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: kInk,
-                      fontFamily: 'RokkittBody',
-                      fontSize: TypeScale.label,
-                      height: 15 / 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: Space.s),
-        SizedBox(
-          width: double.infinity,
-          child: SecondaryButton(
-            text: 'Sửa',
-            onClick: () {
-              game.editing = level;
-              game.panel = AppPanel.editor;
-            },
-            icon: WesternIconId.edit,
-            dark: true,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Huy hiệu số màn: khóa (ổ khóa), mở (dấu X đỏ), đã qua (tem "ĐÃ BẮT").
 class _StationBadge extends StatelessWidget {
   const _StationBadge({
@@ -1214,14 +986,12 @@ class _StationBadge extends StatelessWidget {
                 current: current,
               ),
               child: Center(
-                child: level.isCustom
-                    ? WesternIcon(icon: WesternIconId.edit, size: 22, tint: ink)
-                    : WesternHeading(
-                        '${level.id}',
-                        color: ink,
-                        size: current ? 24 : 22,
-                        maxLines: 1,
-                      ),
+                child: WesternHeading(
+                  '${level.id}',
+                  color: ink,
+                  size: current ? 24 : 22,
+                  maxLines: 1,
+                ),
               ),
             ),
           ),
@@ -1475,88 +1245,6 @@ class _StationWidgetState extends State<_StationWidget> {
   }
 }
 
-class _AddStationWidget extends StatefulWidget {
-  const _AddStationWidget({required this.onClick});
-  final VoidCallback onClick;
-
-  @override
-  State<_AddStationWidget> createState() => _AddStationWidgetState();
-}
-
-class _AddStationWidgetState extends State<_AddStationWidget> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: () {
-        UiSound.tap();
-        widget.onClick();
-      },
-      child: AnimatedScale(
-        scale: _pressed ? 0.96 : 1.0,
-        duration: const Duration(milliseconds: 110),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 60,
-              height: 60,
-              child: Center(
-                child: SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: CustomPaint(
-                    painter: const _BadgeCirclePainter(open: true, done: false),
-                    child: const Center(
-                      child: WesternIcon(
-                        icon: WesternIconId.add,
-                        label: 'Tạo màn mới',
-                        size: 26,
-                        tint: kInk,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: SizedBox(
-                width: double.infinity,
-                child: ParchmentBox(
-                  rivets: false,
-                  step: 5.0,
-                  tear: 1.2,
-                  seed: 9,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 10,
-                  ),
-                  child: const Text(
-                    'Tạo màn mới',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: kInk,
-                      fontFamily: 'RokkittBody',
-                      fontSize: TypeScale.label,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ---- WANTED Intro Card ----
 List<BridgeMaterial> _unlockedHere(Level level) {
   final i = Levels.all.indexWhere((l) => l.id == level.id);
@@ -1584,7 +1272,6 @@ class IntroCard extends StatelessWidget {
     final goals = _BriefingSection(
       child: _IntroGoals(
         game: game,
-        cleared: record.isCompleted,
         record: record.lowestCost,
       ),
     );
@@ -1726,7 +1413,7 @@ class _IntroMission extends StatelessWidget {
         const WesternHeading('Nhiệm vụ', color: kInk, size: 19),
         const SizedBox(height: 6),
         WesternLabel(
-          level.isCustom ? 'Đưa xe sang bờ kia.' : level.subtitle,
+          level.subtitle,
           color: kInk,
           size: 15,
           bold: true,
@@ -1757,15 +1444,13 @@ class _IntroMission extends StatelessWidget {
             text: 'Mới: ${fresh.map((m) => m.shortName).join(', ')}',
           ),
         ],
-        if (!level.isCustom) ...[
-          const SizedBox(height: 6),
-          WesternLabel(
-            'Độ khó của màn: ${level.difficultyName}',
-            color: kMute,
-            size: 12,
-            bold: true,
-          ),
-        ],
+        const SizedBox(height: 6),
+        WesternLabel(
+          'Độ khó của màn: ${level.difficultyName}',
+          color: kMute,
+          size: 12,
+          bold: true,
+        ),
       ],
     );
   }
@@ -1789,35 +1474,17 @@ class _IntroFact extends StatelessWidget {
   }
 }
 
-class _IntroGoals extends StatefulWidget {
+class _IntroGoals extends StatelessWidget {
   const _IntroGoals({
     required this.game,
-    required this.cleared,
     required this.record,
   });
 
   final GameViewModel game;
-  final bool cleared;
   final int? record;
 
   @override
-  State<_IntroGoals> createState() => _IntroGoalsState();
-}
-
-class _IntroGoalsState extends State<_IntroGoals> {
-  bool _expanded = false;
-
-  @override
-  void didUpdateWidget(covariant _IntroGoals oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.game.level.id != widget.game.level.id) {
-      _expanded = false;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final game = widget.game;
     final level = game.level;
     final limits = level.budgetStarLimits;
 
@@ -1859,42 +1526,12 @@ class _IntroGoalsState extends State<_IntroGoals> {
             ],
           ),
         ),
-        if (widget.record != null) ...[
+        if (record != null) ...[
           const SizedBox(height: 6),
           _IntroFact(
             icon: WesternIconId.emojiEvents,
-            text: 'Kỷ lục \$${widget.record}',
+            text: 'Kỷ lục \$$record',
           ),
-        ],
-        if (level.sideQuests.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          if (!widget.cleared)
-            const WesternLabel(
-              'Nhiệm vụ phụ mở sau khi qua màn',
-              color: kMute,
-              size: 12,
-            )
-          else ...[
-            WesternChip(
-              text: _expanded
-                  ? 'Ẩn nhiệm vụ phụ'
-                  : 'Nhiệm vụ phụ (${level.sideQuests.length})',
-              onClick: () => setState(() => _expanded = !_expanded),
-              selected: _expanded,
-              icon: WesternIconId.listAlt,
-            ),
-            if (_expanded) ...[
-              const SizedBox(height: 6),
-              for (final q in level.sideQuests)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: QuestLine(
-                    title: compactQuest(q),
-                    done: game.store.quests(level.id).contains(q.id),
-                  ),
-                ),
-            ],
-          ],
         ],
       ],
     );
@@ -1957,11 +1594,9 @@ class PauseMenu extends StatefulWidget {
   const PauseMenu({
     super.key,
     required this.game,
-    required this.onSplit,
     required this.onClose,
   });
   final GameViewModel game;
-  final VoidCallback onSplit;
   final VoidCallback onClose;
 
   @override
@@ -2023,7 +1658,7 @@ class _PauseMenuState extends State<PauseMenu> {
               for (final section in sections)
                 switch (section) {
                   _PauseSection.files => 'Hồ sơ màn',
-                  _PauseSection.design => 'Bản vẽ',
+                  _PauseSection.design => 'Chế độ xây',
                   _PauseSection.audio => 'Âm thanh',
                 },
             ],
@@ -2075,10 +1710,8 @@ class _PauseMenuState extends State<PauseMenu> {
         runSpacing: gap,
         children: [
           for (final (label, icon, panel) in const [
-            ('Vật tư', WesternIconId.listAlt, AppPanel.materials),
             ('Minh chứng', WesternIconId.science, AppPanel.scenarios),
             ('Báo cáo', WesternIconId.barChart, AppPanel.report),
-            ('Tạo màn', WesternIconId.add, AppPanel.editor),
           ])
             SizedBox(
               width: width,
@@ -2086,10 +1719,7 @@ class _PauseMenuState extends State<PauseMenu> {
                 text: label,
                 icon: icon,
                 trailing: '›',
-                onClick: () {
-                  if (panel == AppPanel.editor) game.editing = null;
-                  game.panel = panel;
-                },
+                onClick: () => game.panel = panel,
               ),
             ),
           if (!game.inOrbit)
@@ -2113,73 +1743,11 @@ class _PauseMenuState extends State<PauseMenu> {
   Widget _design(GameViewModel game) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      WesternToggle(
-        text: 'Tự đan giàn gỗ',
-        checked: game.autoTruss,
-        icon: WesternIconId.accountTree,
-        onChange: (value) => game.autoTruss = value,
-      ),
-      const SizedBox(height: 8),
       const WesternLabel('Chế độ chơi', size: 14, bold: true),
       const SizedBox(height: 4),
       BuildModeButtons(game: game),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          WesternChip(
-            text: 'Tách khớp',
-            icon: WesternIconId.contentCut,
-            onClick: () {
-              widget.onClose();
-              widget.onSplit();
-            },
-          ),
-          WesternChip(
-            text: 'Lật đối xứng',
-            icon: WesternIconId.flip,
-            enabled: game.beams.isNotEmpty,
-            onClick: () {
-              game.mirror();
-              widget.onClose();
-            },
-          ),
-          WesternChip(
-            text: 'Xóa hết',
-            icon: WesternIconId.deleteSweep,
-            enabled: game.beams.isNotEmpty,
-            color: kDanger,
-            onClick: () {
-              game.clearAll();
-              widget.onClose();
-            },
-          ),
-        ],
-      ),
     ],
   );
-}
-
-class _DayTimeButtons extends StatelessWidget {
-  const _DayTimeButtons({required this.store});
-  final Store store;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<DayTime>(
-      valueListenable: DayTimeSettings.current,
-      builder: (context, current, _) => HangingSignRow(
-        labels: [for (final d in DayTime.values) d.label],
-        selected: DayTime.values.indexOf(current),
-        fontSize: 12,
-        onSelect: (i) {
-          store.dayTime = DayTime.values[i];
-          DayTimeSettings.current.value = DayTime.values[i];
-        },
-      ),
-    );
-  }
 }
 
 /// Nhịp chuyển cảnh: Chậm / Vừa / Nhanh (hệ số 1.3 / 1.0 / 0.6 lên mọi thời
@@ -2374,39 +1942,10 @@ class _SettingsBody extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Eyebrow('Giờ trong ngày'),
-                  const SizedBox(height: 4),
-                  _DayTimeButtons(store: game.store),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 9,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
                   const Eyebrow('Nhịp chuyển cảnh'),
                   const SizedBox(height: 4),
                   _MotionPaceButtons(store: game.store),
                 ],
-              ),
-            ),
-            const SizedBox(width: Space.xl),
-            const Expanded(
-              flex: 14,
-              child: Padding(
-                padding: EdgeInsets.only(top: 22),
-                child: WesternLabel(
-                  'Rèm kéo, bảng trượt chậm hay nhanh tùy cậu.',
-                  color: kMute,
-                  size: 13,
-                ),
               ),
             ),
           ],
@@ -2563,7 +2102,7 @@ class _LocalProfileSettingsState extends State<_LocalProfileSettings> {
           load
               ? 'Hồ sơ Cậu thợ Mẫu có 6 màn đã qua, 12 lượt thử và 3 bản cầu lưu sẵn.'
               : 'Tiến trình, cầu đã lưu, lịch sử và thành tích sẽ bị xóa. '
-                  'Tùy chọn, màn tự tạo và trạng thái hướng dẫn được giữ lại.',
+                  'Tùy chọn và trạng thái hướng dẫn được giữ lại.',
           style: _profileTextStyle,
         ),
       ),

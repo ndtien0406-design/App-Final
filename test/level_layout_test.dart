@@ -17,7 +17,6 @@ const double _shipHalf = 0.9;
 const double _columnGap = _shipHalf + 0.35;
 
 /// Mặt cầu cần nâng được tối đa chừng này (ô) khi có thủy lực.
-const double _maxLift = 0.8;
 
 Anchor _a(Level l, String id) => l.anchors.firstWhere((a) => a.id == id);
 
@@ -232,29 +231,12 @@ void main() {
           greaterThanOrEqualTo(1.0),
           reason: 'mặt nước quá sát khoảng thông thuyền',
         );
-        if (level.allowedMaterials.contains(BridgeMaterial.hydraulic)) {
-          // Cầu nâng: nâng được ≤ _maxLift, khớp tách đúng làn tàu.
-          expect(
-            deck - boat.minClearanceY,
-            inInclusiveRange(0.0, _maxLift),
-            reason: 'mặt cầu không nâng nổi tới khoảng thông thuyền',
-          );
-          expect(
-            level.splitJoints.any((id) {
-              final p = Lattice.parse(id);
-              return p != null && (p.x - boat.x).abs() < 0.05;
-            }),
-            isTrue,
-            reason: 'thiếu khớp tách đúng làn tàu',
-          );
-        } else {
-          // Không có thủy lực: mặt cầu phải nằm trên đỉnh cột buồm.
-          expect(
-            deck,
-            lessThanOrEqualTo(boat.minClearanceY),
-            reason: 'mặt cầu chắn làn tàu',
-          );
-        }
+        // Không có thủy lực: mặt cầu phải nằm trên đỉnh cột buồm.
+        expect(
+          deck,
+          lessThanOrEqualTo(boat.minClearanceY),
+          reason: 'mặt cầu chắn làn tàu',
+        );
         // Lời giải mẫu không chạm tàu.
         final sim = Simulation(level, level.presetEvidence!.successful);
         var i = 0;

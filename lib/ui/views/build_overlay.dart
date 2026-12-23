@@ -194,6 +194,8 @@ class _BuildOverlayState extends State<BuildOverlay>
   /// Scene gọi `camera.tick` ngay trong lúc vẽ; vẽ lại lớp phủ phải hoãn sang
   /// sau khung hình đó (không được đánh dấu cần vẽ giữa lúc đang vẽ).
   void _onCamera() {
+    // EditView giữ hệ trục tại thời điểm tạo. Chiếu lại khi camera đổi.
+    _proj = null;
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -209,7 +211,10 @@ class _BuildOverlayState extends State<BuildOverlay>
     super.didUpdateWidget(old);
     if (old.game != widget.game) {
       old.game.removeListener(_onGame);
-      widget.game.addListener(_onGame);
+      old.game.pointer.camera.removeListener(_onCamera);
+      _game.addListener(_onGame);
+      _pointer.camera.addListener(_onCamera);
+      _proj = null;
     }
   }
 
@@ -943,10 +948,9 @@ class _OverlayPainter extends CustomPainter {
     final pointer = game.pointer;
     final tool = pointer.tool;
 
-    _paintAxis(canvas, size, proj);
     _paintTerrainEdge(canvas, proj);
     _paintBuried(canvas, size, at);
-    _paintCheck(canvas, size, at);
+    _paintCheck(canvas, at);
     if (game.analysis) _paintStress(canvas, at);
     _paintSelection(canvas, pos, at);
     _paintMarquee(canvas, size, pos, at);
@@ -956,27 +960,6 @@ class _OverlayPainter extends CustomPainter {
     _paintPop(canvas, at);
     _paintHalo(canvas, size, proj, pos, tool);
     _paintSnap(canvas, size, proj, at);
-  }
-
-  // Trục đối xứng
-  void _paintAxis(Canvas canvas, Size size, BuildProjector proj) {
-    if (!game.symmetry) return;
-    final level = game.level;
-    final x = EditOps.axis(level);
-    final area = Lattice.buildArea(level);
-    final a = proj.toScreen(x, area.top);
-    final b = proj.toScreen(x, area.bottom);
-    _dashed(canvas, a, b, kBrassHi.withValues(alpha: 0.75), 1.6, 9, 6);
-    _label(
-      canvas,
-      'TRỤC ĐỐI XỨNG',
-      a + const Offset(0, -6),
-      size,
-      color: kBrassHi,
-      fontSize: 10,
-      bg: false,
-      up: true,
-    );
   }
 
   void _paintStress(Canvas canvas, Offset? Function(String) at) {
@@ -1076,10 +1059,8 @@ class _OverlayPainter extends CustomPainter {
     }
   }
 
-  /// Kết quả nút "Kiểm tra": đường hợp lệ nối hai bờ sáng xanh (giữ tới khi sửa
-  /// cầu); chưa đạt thì phần mặt đường còn nối được màu hổ phách, các đầu mút
-  /// cụt (chỗ đứt) vòng đỏ kèm nhãn.
-  void _paintCheck(Canvas canvas, Size size, Offset? Function(String) at) {
+  /// Vẽ đường đã nối và đánh dấu nơi người chơi cần nối tiếp.
+  void _paintCheck(Canvas canvas, Offset? Function(String) at) {
     final r = game.checkResult;
     if (r == null) return;
     final byId = {for (final b in game.beams) b.id: b};
@@ -1112,7 +1093,6 @@ class _OverlayPainter extends CustomPainter {
 
     const green = Color(0xFF4EDB8C);
     const amber = Color(0xFFF2B24A);
-    const red = Color(0xFFE5483A);
     if (r.isContinuous) {
       // Nối liền: xanh nếu đạt, hổ phách nếu còn vướng (vượt ngân sách...).
       stroke(
@@ -1133,54 +1113,42 @@ class _OverlayPainter extends CustomPainter {
       return;
     }
     stroke(r.partialBeamIds, amber, const Color(0xFFFFE9B8));
-    var labelled = false;
     for (final id in r.deadEndAnchorIds) {
-      final p = at(id);
-      if (p == null) continue;
-      canvas.drawCircle(
-        p,
-        13,
-        Paint()
-          ..color = red.withValues(alpha: 0.3)
-          ..style = PaintingStyle.fill,
-      );
-      canvas.drawCircle(
-        p,
-        13,
-        Paint()
-          ..color = red
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
-      );
-      canvas.drawLine(
-        p + const Offset(-6, -6),
-        p + const Offset(6, 6),
-        Paint()
-          ..color = red
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.drawLine(
-        p + const Offset(6, -6),
-        p + const Offset(-6, 6),
-        Paint()
-          ..color = red
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round,
-      );
-      if (!labelled) {
-        labelled = true;
-        _label(
-          canvas,
-          'Đứt ở đây',
-          p + const Offset(0, -22),
-          size,
-          color: kCream,
-          fontSize: 12,
-          bad: true,
-          up: true,
-        );
+      final point = at(id);
+      if (point != null) {
+        _paintCheckMarker(canvas, point, isStart: id == game.level.startAnchorId);
       }
+    }
+  }
+
+  void _paintCheckMarker(Canvas canvas, Offset point, {required bool isStart}) {
+    final accent = isStart ? kActionGold : kCoral;
+    final tag = Path()
+      ..moveTo(point.dx, point.dy - 10)
+      ..lineTo(point.dx + 10, point.dy)
+      ..lineTo(point.dx, point.dy + 10)
+      ..lineTo(point.dx - 10, point.dy)
+      ..close();
+    canvas.drawShadow(tag, const Color(0x99000000), 3, false);
+    canvas.drawPath(tag, Paint()..color = kCommand);
+    canvas.drawPath(
+      tag,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = accent,
+    );
+
+    final mark = Paint()
+      ..color = kCream
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    if (isStart) {
+      canvas.drawLine(point - const Offset(3, 0), point + const Offset(3, 0), mark);
+      canvas.drawLine(point - const Offset(0, 3), point + const Offset(0, 3), mark);
+    } else {
+      canvas.drawLine(point - const Offset(4, 0), point - const Offset(2, 0), mark);
+      canvas.drawLine(point + const Offset(2, 0), point + const Offset(4, 0), mark);
     }
   }
 

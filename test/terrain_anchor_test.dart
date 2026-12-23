@@ -1,5 +1,8 @@
 // Neo tự do vào mặt đất đá và chặn xây xuyên vào đất: địa hình, luật đặt,
 // phí vít, giới hạn số neo, đối xứng, chạy thử, các lời giải mẫu màn 1–12.
+// Tính năng neo tự do mặc định TẮT (Terrain.freeAnchoring = false); các test ở
+// đây bật cờ lên để vẫn bảo vệ đường mã khi có người bật lại. Hành vi mặc định
+// (chỉ lưới + neo cố định) nằm ở grid_anchor_test.dart.
 @Tags(['fast'])
 library;
 
@@ -56,6 +59,14 @@ Future<GameViewModel> _newGame() async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() {
+    Terrain.freeAnchoring = true;
+    EditOps.gridOnly = false;
+  });
+  tearDown(() {
+    Terrain.freeAnchoring = false;
+    EditOps.gridOnly = true;
+  });
 
   group('địa hình', () {
     test('bề mặt: mép bờ, vách vực, và nằm trong vùng xây', () {
@@ -353,40 +364,6 @@ void main() {
       game.runTest();
       expect(game.sim, isNull);
       expect(game.message, contains('xuyên vào đất'));
-    });
-
-    testWidgets('đối xứng: neo đất phản chiếu sang vách bên kia', tags: 'widget', (
-      tester,
-    ) async {
-      final game = await _newGame();
-      addTearDown(game.dispose);
-      game.material = BridgeMaterial.wood;
-      game.toggleSymmetry();
-      final j = Lattice.joint(game.level, 1.0, 1.5);
-      final start = game.level.anchors.firstWhere(
-        (a) => a.id == game.level.startAnchorId,
-      );
-      game.material = BridgeMaterial.road;
-      expect(
-        game.commitConnect(
-          start,
-          game.snapAt(1.0, 2.0, from: start, radius: 0.05),
-        ),
-        isTrue,
-      );
-      game.material = BridgeMaterial.wood;
-      final from = game.point(Lattice.id(1.0, 2.0))!;
-      final wall = game.snapAt(0.02, 2.5, from: from, radius: 0.15);
-      expect(wall.kind, SnapKind.terrain);
-      expect(game.commitConnect(from, wall), isTrue);
-      expect(j.id, isNotEmpty);
-      final ids = game.beams.expand((b) => [b.fromId, b.toId]).toSet();
-      expect(ids.any((i) => i.startsWith('t_0_')), isTrue);
-      expect(
-        ids.any((i) => i.startsWith('t_400_')),
-        isTrue,
-        reason: 'neo đối xứng ở vách phải',
-      );
     });
 
     testWidgets('neo gợi ý ẩn mặc định, hiện thì dùng được miễn phí vít', tags: 'widget', (

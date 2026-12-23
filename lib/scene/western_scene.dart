@@ -38,7 +38,6 @@ List<Vec3> buildWesternProps(
 
   bool free(Vec3 p, double r) {
     if (blocked(p, r)) return false;
-    if (g.onBed(p.x, p.z, r)) return false;
     for (final t in taken) {
       if (hypot2d(p.x - t.$1, p.z - t.$2) < t.$3 + r) return false;
     }
@@ -646,10 +645,6 @@ List<Vec3> buildWesternProps(
       put(sideB, 8, 14, -10, -6, 1.2, 2, tent);
       put(sideB, 13, 18, -7, -4, 0.9, 3, tnt);
       put(sideA, 13, 18, -6.5, -3.6, 0.7, 4, torches);
-    case 11: // railway siding
-      put(sideB, 8, 14, -4.8, -3.4, 0.9, 1, crateStack);
-      put(sideB, 14, 19, -5.5, -3.6, 0.9, 2, barrels);
-      put(sideA, 15, 20, -5.0, -3.4, 0.9, 3, hay);
   }
   return campfires;
 }

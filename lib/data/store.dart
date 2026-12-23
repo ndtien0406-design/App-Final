@@ -1,4 +1,4 @@
-// Tùy chọn, tiến độ, thống kê, thành tích và màn tự tạo của người chơi, lưu
+// Tùy chọn, tiến độ, thống kê, thành tích của người chơi, lưu
 // trong SQLite (`xuong_cau.db`, xem docs/sqlite-database.md).
 //
 // API công khai là các getter/setter ĐỒNG BỘ như bản dùng SharedPreferences:
@@ -10,16 +10,16 @@
 // không làm app sập: log rồi thử lại, tối đa [maxWriteRetries] lần.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../core/api.dart' show InputIssue, InputRejected, InputRules, Levels;
+import '../core/api.dart' show InputIssue, InputRejected, InputRules;
 import '../core/models.dart';
 import '../scene/quality.dart';
 import '../ui/theme/motion.dart' show MotionPace;
-import 'db/codec.dart';
 import 'db/legacy_migration.dart';
 import 'db/memory_backend.dart';
 import 'db/sample_profile.dart';
@@ -31,9 +31,9 @@ import 'startup_trace.dart';
 export 'db/store_models.dart' show PlayRecord, StoreBackend;
 
 enum BuildMode {
-  guided('Có gợi ý', 'Chỉ từng bước xây và dầm yếu khi sửa.', 1.0),
-  standard('Tiêu chuẩn', 'Sức chịu tải chuẩn. Bật gợi ý khi cần.', 1.0),
-  expert('Khắt khe', 'Dầm gãy sớm hơn khi chịu tải.', 0.45);
+  guided('Có gợi ý', 'Chỉ từng bước xây. Dầm chịu tải tốt nhất.', 1.25),
+  standard('Tiêu chuẩn', 'Dầm có dư tải. Bật gợi ý khi cần.', 1.15),
+  expert('Khắt khe', 'Dầm chịu tải ít hơn. Cần đặt giằng chắc.', 1.05);
 
   const BuildMode(this.label, this.explanation, this.collapseScale);
   final String label;
@@ -61,7 +61,6 @@ class PlayerStats {
     this.playSeconds = 0,
     this.runs = 0,
     this.failures = 0,
-    this.customLevelsMade = 0,
   });
 
   /// Số cầu đã xây xong (lượt thử mà xe qua được).
@@ -80,8 +79,6 @@ class PlayerStats {
   final int runs;
   final int failures;
 
-  /// Số màn tự tạo đã lưu.
-  final int customLevelsMade;
 }
 
 /// Tên bộ đếm trong bảng `stats`.
@@ -93,7 +90,6 @@ class StatKey {
   static const play = 'play_seconds';
   static const runs = 'runs';
   static const fails = 'failures';
-  static const custom = 'custom_levels_made';
 }
 
 /// Tạo backend mặc định (SQLite thật; test đổi thành bộ nhớ).
@@ -193,7 +189,6 @@ class Store with WidgetsBindingObserver {
   /// tiếp, gộp các thay đổi cùng nhịp); ngược lại gộp theo `backend.debounce`.
   void _commit(WriteBatch b, {bool urgent = false}) {
     applyBatch(_d, b, historyLimit: 200);
-    if (b.customLevels.isNotEmpty) _customCache = null;
     if (b.wipe || b.quests.isNotEmpty) _rebuildQuestIndex();
     _pending.absorb(b);
     _schedule(urgent);
@@ -302,7 +297,6 @@ class Store with WidgetsBindingObserver {
     }
     applyBatch(_d, batch, historyLimit: 200);
     _rebuildQuestIndex();
-    _customCache = null;
     try {
       // Một giao dịch: dữ liệu cũ + cờ "đã chuyển" cùng vào hoặc cùng không.
       await backend.apply(batch);
@@ -366,8 +360,6 @@ class Store with WidgetsBindingObserver {
   set sceneQuality(SceneQuality? v) =>
       putSetting('scene_quality', v?.serializedName);
 
-  DayTime get dayTime => DayTime.parse(_d.settings['day_time']) ?? DayTime.auto;
-  set dayTime(DayTime v) => putSetting('day_time', v.name);
 
   /// Nhịp chuyển cảnh (Chậm / Vừa / Nhanh); khóa `motion_speed` trong bảng
   /// settings. Mặc định Vừa, dữ liệu lạ cũng về Vừa.
@@ -397,7 +389,6 @@ class Store with WidgetsBindingObserver {
     playSeconds: _stat(StatKey.play),
     runs: _stat(StatKey.runs),
     failures: _stat(StatKey.fails),
-    customLevelsMade: _stat(StatKey.custom),
   );
 
   void addPlayTime(int seconds) {
@@ -589,9 +580,18 @@ class Store with WidgetsBindingObserver {
   }
 
   /// Lưu tiến độ màn (gọi khi qua màn): sao, chi phí thấp nhất và cầu lời giải.
+  ///
+  /// Tiến độ chỉ đi lên: đã qua màn thì không bị bỏ cờ "đã qua", số sao không
+  /// giảm và chi phí thấp nhất không tăng, dù nơi gọi gửi lên giá trị kém hơn
+  /// (lượt chơi lại thua hoặc ít sao hơn).
   void saveProgress(int id, LevelProgress value) {
     final b = WriteBatch();
-    final previousCost = _row(id)?.bestCost;
+    final old = _row(id);
+    value = value.copyWith(
+      isCompleted: value.isCompleted || (old?.completed ?? false),
+      starsEarned: math.max(value.starsEarned.clamp(0, 3).toInt(), old?.stars ?? 0),
+    );
+    final previousCost = old?.bestCost;
     final submittedCost = value.lowestCost;
     final bestCost =
         previousCost != null &&
@@ -637,68 +637,6 @@ class Store with WidgetsBindingObserver {
   Set<String>? splitJoints(int id) =>
       (_d.designs[id] ?? _d.bestSolutions[id])?.split;
 
-  // ---- Màn tự tạo ----
-
-  List<Level>? _customCache;
-
-  List<Level> customLevels() {
-    final cached = _customCache;
-    if (cached != null) return List.of(cached);
-    final rows = _d.customLevels.values.toList()
-      ..sort((a, b) {
-        final c = a.createdAt.compareTo(b.createdAt);
-        return c != 0 ? c : a.id.compareTo(b.id);
-      });
-    final out = <Level>[];
-    for (final r in rows) {
-      try {
-        out.add(levelFromJson(jsonDecode(r.json) as Map<String, dynamic>));
-      } catch (e) {
-        debugPrint('[store] bỏ qua màn tự tạo ${r.id} hỏng: $e');
-      }
-    }
-    _customCache = out;
-    return List.of(out);
-  }
-
-  /// Các lỗi nhập của màn tự tạo [value] (rỗng nếu hợp lệ). Lớp lưu trữ tự
-  /// kiểm, không tin UI: tên, mô tả, ngân sách, lưới, điểm A/B, số màn tối đa,
-  /// chặn trùng tên với màn tự tạo khác và màn có sẵn.
-  List<InputIssue> customLevelIssues(Level value) => InputRules.customLevel(
-    value,
-    others: customLevels(),
-    reserved: [for (final l in Levels.all) l.name],
-  );
-
-  /// Lưu màn tự tạo. Ném [InputRejected] nếu dữ liệu không hợp lệ; tên và mô tả
-  /// được chuẩn hóa (cắt đầu đuôi, gộp khoảng trắng) trước khi ghi.
-  void saveCustomLevel(Level raw) {
-    final issues = customLevelIssues(raw);
-    if (issues.isNotEmpty) throw InputRejected(issues);
-    final value = raw.copyWith(
-      name: InputRules.normalize(raw.name),
-      description: InputRules.normalize(raw.description),
-    );
-    final now = _clock();
-    final old = _d.customLevels[value.id];
-    final b = WriteBatch();
-    b.customLevels[value.id] = CustomLevelRow(
-      value.id,
-      value.name,
-      jsonEncode(levelToJson(value)),
-      createdAt: old?.createdAt ?? now,
-      updatedAt: now,
-    );
-    if (old == null) b.stats[StatKey.custom] = _stat(StatKey.custom) + 1;
-    final design = _d.designs[value.id];
-    if (design != null && design.splitJson != null) {
-      b.designs[value.id] = design.copy()..splitJson = null;
-    }
-    _commit(b, urgent: true);
-  }
-
-  // ---- Tên cậu thợ (hồ sơ) ----
-
   /// Tên hồ sơ người chơi, null khi chưa đặt.
   String? get profileName {
     final raw = _d.settings[InputRules.profileNameKey];
@@ -738,7 +676,7 @@ class Store with WidgetsBindingObserver {
   // ---- Dữ liệu mẫu / xóa dữ liệu ----
 
   /// Xóa tiến trình chơi (tiến độ, bản vẽ, nhiệm vụ, lịch sử, thống kê, thành
-  /// tích, vật liệu, màn cuối, cấp đã xem). GIỮ tùy chọn, màn tự tạo và hướng
+  /// tích, vật liệu, màn cuối, cấp đã xem). GIỮ tùy chọn và hướng
   /// dẫn. Ghi xong mới trả về.
   Future<void> clearProgress() {
     _commit(
@@ -793,7 +731,7 @@ class Store with WidgetsBindingObserver {
     return 'backend=${backend.name} levels=${_d.progress.length} '
         'completed=$done stars=$stars history=${_d.historyTotal} '
         'ach=${_d.achievements.length} designs=${_d.designs.length} '
-        'best=${_d.bestSolutions.length} custom=${_d.customLevels.length} settings=${_d.settings.length} '
+        'best=${_d.bestSolutions.length} settings=${_d.settings.length} '
         'sig=${digest()}';
   }
 

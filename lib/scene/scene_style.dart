@@ -1,5 +1,6 @@
-// Biome palettes and material colors for the quarry.
 import '../core/models.dart';
+
+// Biome palettes and material colors for the quarry.
 
 class BiomeLook {
   const BiomeLook({
@@ -55,14 +56,6 @@ class BiomeLook {
 
 /// Scene variant of a level. Levels 11 and 12 share their base biome with
 /// earlier levels but get their own palette and set dressing.
-extension LevelSceneBiome on Level {
-  String get sceneBiome => switch (id) {
-    11 => 'railway',
-    12 => 'stormport',
-    _ => biome,
-  };
-}
-
 class SceneStyle {
   const SceneStyle._();
 
@@ -200,71 +193,21 @@ class SceneStyle {
     snow: true,
   );
 
-  /// Railway canyon (level 11): red rock, grey ballast, dusty violet haze.
-  static const BiomeLook _railway = BiomeLook(
-    cliff: 0xFF94472F,
-    band: 0xFF572920,
-    strata: 0xFFB46A44,
-    sand: 0xFFBE8D58,
-    grass: 0xFF8A8650,
-    grassEdge: 0xFFA8955C,
-    foliage: 0xFF6E7243,
-    mesa: 0xFF8A4F3E,
-    mesaBand: 0xFF6A3A2E,
-    far: 0xFFA07060,
-    farTop: 0xFFBD8A72,
-    water: 0xFF3A5C5C,
-    waterDeep: 0xFF28403F,
-    sheen: 0xFFA88A68,
-    foam: 0xFFCDB08C,
-    rock: 0xFF84503D,
-    stands: 18,
-    grassThreshold: 0.7,
-    cacti: 9,
-    bushes: 12,
-    pines: 0,
-    peaks: false,
-    snow: false,
-  );
-
-  /// Storm harbour (level 12): cold wet slate cliffs, dark pines, no snow.
-  static const BiomeLook _stormport = BiomeLook(
-    cliff: 0xFF5C6268,
-    band: 0xFF3A3F46,
-    strata: 0xFF6E747A,
-    sand: 0xFF8E8A78,
-    grass: 0xFF4F6A4E,
-    grassEdge: 0xFF6A7656,
-    foliage: 0xFF2E4A3E,
-    mesa: 0xFF565C62,
-    mesaBand: 0xFF3E4348,
-    far: 0xFF6A7580,
-    farTop: 0xFF8A949C,
-    water: 0xFF2F4E5A,
-    waterDeep: 0xFF1C2F38,
-    sheen: 0xFF6A8E96,
-    foam: 0xFFCFD6D4,
-    rock: 0xFF565A5E,
-    stands: 12,
-    grassThreshold: -0.2,
-    cacti: 0,
-    bushes: 6,
-    pines: 4,
-    peaks: true,
-    snow: false,
-  );
-
   static BiomeLook look(String biome) => switch (biome) {
     'sunset' => _sunset,
     'alpine' => _alpine,
-    'railway' => _railway,
-    'stormport' => _stormport,
     _ => _daylight,
   };
 
+  static List<int> clearDaySky(String biome) => switch (biome) {
+    'alpine' => const [0xFF3279B8, 0xFF76B5DC, 0xFFD0E6EB],
+    'sunset' => const [0xFF337DB4, 0xFF8DBDD6, 0xFFE6D9B7],
+    _ => const [0xFF327EB7, 0xFF83BBD8, 0xFFE0E2CE],
+  };
+
   static List<int> sky(String biome) => switch (biome) {
-    'sunset' || 'railway' => const [0xFF8C6F6A, 0xFFC08A5E, 0xFFE3B77E],
-    'alpine' || 'stormport' => const [0xFF8A969A, 0xFFB9B29C, 0xFFDCC9A2],
+    'sunset' => const [0xFF8C6F6A, 0xFFC08A5E, 0xFFE3B77E],
+    'alpine' => const [0xFF8A969A, 0xFFB9B29C, 0xFFDCC9A2],
     _ => const [0xFF508AB0, 0xFF92B9C3, 0xFFE6D3AE],
   };
 
@@ -363,6 +306,5 @@ class SceneStyle {
     BridgeMaterial.wood => wood,
     BridgeMaterial.steel => steel,
     BridgeMaterial.cable => rope,
-    BridgeMaterial.hydraulic => brass,
   };
 }

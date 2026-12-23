@@ -99,7 +99,6 @@ class SqliteStoreBackend implements StoreBackend {
       ..query('achievements')
       ..query('quests')
       ..query('materials_used')
-      ..query('custom_levels', orderBy: 'created_at, id')
       ..query('tutorial')
       ..query('play_history', orderBy: 'id DESC', limit: historyLimit)
       ..rawQuery('SELECT COUNT(*) AS c FROM play_history')
@@ -139,15 +138,11 @@ class SqliteStoreBackend implements StoreBackend {
           ((m['first_used_at'] as num?) ?? 0).toInt();
     }
     for (final m in rows(8)) {
-      final row = CustomLevelRow.fromMap(m);
-      s.customLevels[row.id] = row;
-    }
-    for (final m in rows(9)) {
       s.tutorial[m['step_id']! as String] = ((m['seen'] as num?) ?? 0) != 0;
     }
-    s.history.addAll(rows(10).map(PlayRecord.fromMap).toList().reversed);
-    s.historyTotal = ((rows(11).first['c'] as num?) ?? 0).toInt();
-    for (final m in rows(12)) {
+    s.history.addAll(rows(9).map(PlayRecord.fromMap).toList().reversed);
+    s.historyTotal = ((rows(10).first['c'] as num?) ?? 0).toInt();
+    for (final m in rows(11)) {
       final solution = DesignRow.fromMap(m)..kind = kDesignSolution;
       s.bestSolutions[solution.levelId] = solution;
     }
@@ -262,13 +257,6 @@ class SqliteStoreBackend implements StoreBackend {
           'first_used_at': v,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       });
-      for (final c in w.customLevels.values) {
-        b.insert(
-          'custom_levels',
-          c.toMap(),
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
       for (final h in w.history) {
         b.insert('play_history', h.toMap());
       }

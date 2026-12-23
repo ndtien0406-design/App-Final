@@ -1,7 +1,7 @@
 // Vehicle layout: before the test run the whole vehicle (a steam locomotive
 // drags a tender and two cars, ~9 units) must stand on the start bank: not
 // over the gorge, not inside earth, not on top of a prop or a piece of
-// scenery, wheels on the road. Checked on numbers for all 12 levels.
+// scenery, wheels on the road. Checked on numbers for all campaign levels.
 @Tags(['fast'])
 library;
 
@@ -36,12 +36,13 @@ void main() {
   test(
     'the unshifted locomotive does overhang the gorge (guards the premise)',
     () {
-      final l = Levels.all.firstWhere((l) => l.id == 11);
+      final l = Levels.all.first.copyWith(vehicleStart: VehicleStart.near);
+      const loco = VehicleLook(VehicleModelKind.locomotive);
       final g = SceneGrid(l);
-      final m = vehicleModel(VehicleLook.ofSpec(l.testVehicle).kind);
+      final m = vehicleModel(loco.kind);
       expect(g.x(g.spawn) + m.frontOverhang, greaterThan(g.left));
       expect(
-        vehicleParkShift(g, VehicleLook.ofSpec(l.testVehicle)),
+        vehicleParkShift(g, loco),
         greaterThan(1.5),
       );
     },

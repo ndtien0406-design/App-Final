@@ -115,7 +115,8 @@ class AuditSession {
     return mats[rnd.nextInt(mats.length)];
   }
 
-  void _count(String op) => opCounts.update(op, (v) => v + 1, ifAbsent: () => 1);
+  void _count(String op) =>
+      opCounts.update(op, (v) => v + 1, ifAbsent: () => 1);
 
   // ---- thao tác ----
 
@@ -234,7 +235,8 @@ class AuditSession {
         if (rnd.nextInt(3) == 0) b.id,
     };
     if (ids.isEmpty) ids.add(beams[rnd.nextInt(beams.length)].id);
-    final mat = base.allowedMaterials[rnd.nextInt(base.allowedMaterials.length)];
+    final mat =
+        base.allowedMaterials[rnd.nextInt(base.allowedMaterials.length)];
     final r = EditOps.changeMaterial(level, beams, ids, mat);
     if (!r.ok) return false;
     commit(r.beams);
@@ -271,7 +273,11 @@ class AuditSession {
       material: mat,
     );
     final next = [...beams, beam];
-    final extra = Rules.autoTriangulate(Lattice.resolve(base, next), next, beam);
+    final extra = Rules.autoTriangulate(
+      Lattice.resolve(base, next),
+      next,
+      beam,
+    );
     commit([...next, ...extra]);
     _count('triangulate');
     return true;
@@ -408,7 +414,10 @@ List<String> auditInvariants(Level base, List<Beam> beams, {bool deep = true}) {
     }
   }
   // Hai khớp tự do khác id nhưng gần nhau hơn 0,05 ô.
-  final free = [for (final a in full.anchors) if (Lattice.isFree(a)) a];
+  final free = [
+    for (final a in full.anchors)
+      if (Lattice.isFree(a)) a,
+  ];
   for (var i = 0; i < free.length; i++) {
     for (var j = i + 1; j < free.length; j++) {
       if ((free[i].x - free[j].x).abs() < 0.05 - 1e-6 &&

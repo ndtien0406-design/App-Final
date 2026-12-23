@@ -137,6 +137,7 @@ class LightRig {
     required List<int> biomeSky,
     double sunAzimuthOffsetDeg = 0,
     bool clockDriven = false,
+    bool clearDaylight = false,
   }) {
     var t = _wrap(timeOfDay);
     // With [clockDriven] the caller owns the clock (see [AutoDayClock]) and
@@ -205,6 +206,20 @@ class LightRig {
       stars *= 1 - o;
       rim *= 1 - 0.7 * o;
       dust *= 1 - o;
+    }
+    if (clearDaylight && weather == WeatherKind.day) {
+      sky = [
+        for (var i = 0; i < 3; i++)
+          SceneStyle.blendArgb(sky[i], biomeSky[i], 0.78),
+      ];
+      fogColor = SceneStyle.blendArgb(fogColor, sky[1], 0.70);
+      fog *= 0.58;
+      dust *= 0.30;
+      warmth *= 0.55;
+      sunColor = _mixRgb(sunColor, (1.0, 0.97, 0.90), 0.55);
+      intensity *= 0.94;
+      skyAmb = _scaleRgb(skyAmb, 0.93);
+      ground = _scaleRgb(ground, 0.88);
     }
     // Readability floor: nights and storms stay legible, still blue.
     skyAmb = _lift(skyAmb, minSkyAmbient);

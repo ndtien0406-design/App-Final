@@ -164,3 +164,54 @@ Nguyên nhân khả dĩ nhất là **bộ điều tiết tự hạ mức** (Vừ
 * Đo lại (Vừa, FPS/CPU%): xây 2D màn 1 14,3/45; xây 3D 11,1/40; mưa màn 5 17,6/69; bão màn 12 19,7/72; kéo/zoom 22,2/100;
   chạy màn 1 27,1/124; màn 5 18,7/122; màn 11 11,4/103; màn 12 bão 14,6/117. Cao: xây màn 1 15,9/71, chạy màn 5 16,1/121.
   Chi phí raster GPU lúc đứng yên tăng (29–49 ms) nhưng cảnh chỉ vẽ 10–24 FPS nên vẫn trong ngân sách.
+
+## 9. Vòng tối ưu chạy thử (Vừa), đo từng bước
+Đo trên Xiaomi 2312DRA50G, profile, `XC_PERF`, mức Vừa. FPS / build ms / `f-project` ms.
+
+| Bước | Màn 1 | Màn 5 | Màn 11 |
+|---|---|---|---|
+| Trước vòng này (độ phân giải động, bóng cách khung) | 27,1 / 33 / 29 | 18,7 / 51 / 45 | 11,4 / 83 / 72 |
+| + cache màu cho vật thể động (xe, tàu, mảnh rơi: nhận diện theo mesh + thứ tự nộp, tô lại mỗi ~90–150 ms) | 24,6 / 32 / 21 | 19,4 / 48 / 31 | 13,1 / 72 / 51 |
+| + tô lại nền sát bóng động mỗi 60–90 ms thay vì 20–50 ms (`nearShadowTtlMs`, Vừa) | 27,0 / 30 / 18 | 20,1 / 45 / 29 | 14,3 / 66 / 46 |
+| Chia chunk mịn hơn (80 tam giác) | 27,0 / 30 / 18 | 21,3 / 43 / 28 | 14,0 / 68 / 47 |
+
+Chia chunk mịn không giảm `tin` (số tam giác vào) nên đã hoàn nguyên (192 tam giác/chunk, tối thiểu 768): thêm chi phí kiểm hộp mà không bỏ thêm tam giác.
+
+Mưa/bão khi xây ở Vừa sau khi hạ `buildFps` 24 → 20: màn 5 mưa 18,0 FPS / CPU 66%, màn 12 bão đêm 18,0 / 61%, màn 1 bão hoàng hôn 11,6 / 43%.
+Ảnh kiểm sau thay đổi: `tool/screenshots/quality-fix/mv-L5-run.png`, `mv2-L11-run.png` (tàu tô màu đúng, không thấy lệch sáng tối).
+
+Đánh đổi: ở Vừa, màu của xe/tàu có thể trễ ≤0,15 s khi đi vào/ra vùng bóng; nền ngay cạnh bóng đang di chuyển cập nhật mỗi ~0,07 s;
+mưa vẽ 20 khung/s thay vì 24.
+
+Chưa đạt mục tiêu: chạy thử Màn 1 27 FPS (mục tiêu ≥30), Màn 5 20 (gần 45), Màn 11 14 (≥24). `f-project` vẫn là 18–46 ms/khung
+(tô màu + biến đổi ~58–78k tam giác vào, ~27–40k ra). Hướng còn lại, cần can thiệp lớn hơn: (1) giảm số tam giác nền xa khi camera theo xe
+(LOD địa hình/đạo cụ theo khoảng cách — đổi hình ảnh nên cần duyệt), (2) giảm cập nhật nền xa (chiếu nền tĩnh vào ảnh chụp khi camera chưa đổi quá ngưỡng),
+(3) chuyển tô màu sang GPU (đổi shader `depth_scene`), (4) tách luồng (cần tách trạng thái cảnh khỏi UI isolate).
+
+## 10. Bước tiếp theo khi có máy
+Hiện **không có điện thoại** nên chưa áp dụng thay đổi nào ảnh hưởng hình ảnh. Mỗi hướng dưới đây cần A/B ảnh (cùng khung, XEM ảnh) và số đo trước/sau.
+
+Quy trình đo chuẩn cho mọi hướng (cùng một bộ kịch bản để so được với mục 6, 8, 9):
+```powershell
+$env:ADB="$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"; $env:ANDROID_SERIAL="<serial>"
+subst X: "D:\App Cuối kì"; cd X:\flutter
+.\tool\build_perf.ps1 -Build <số lớn hơn bản đang cài> -Extra XC_NOGOV=true
+.\tool\perf_matrix.ps1 -Scenarios tool\scenarios\run3.txt  -Tag <nhãn>   # chạy thử màn 1/5/11
+.\tool\perf_matrix.ps1 -Scenarios tool\scenarios\rain3.txt -Tag <nhãn>   # mưa/bão khi xây
+.\tool\perf_matrix.ps1 -Scenarios tool\scenarios\qfix.txt  -Tag <nhãn>   # bộ 12 ca chính
+bash tool/shots_quality.sh tool/screenshots/quality-fix <tiền tố> tool/scenarios/shots_q.txt   # ảnh A/B
+```
+So `f-project`, `build_ms`, `fps`, `cpu_pct` trong `tool/perf_matrix.csv`. Offline (không cần máy): `flutter test tool/bench_scene_test.dart`
+(JIT, chỉ so tương đối giữa các biến thể trên cùng máy tính; ví dụ hiện tại: không bóng 4,3 ms; có bóng 8,0; bóng động cách khung 7,5; tắt bóng động 5,0).
+
+| # | Hướng | Ý tưởng kỹ thuật | Lợi ích ước tính (chạy thử, Vừa) | Rủi ro hình ảnh | Cách kiểm |
+|---|---|---|---|---|---|
+| 1 | Chiếu nền tĩnh một lần | Gom địa hình, đạo cụ, cảnh nền (mesh `static`) thành lô; lưu đỉnh đã chiếu + màu khi camera dịch < ngưỡng (≈0,15 đơn vị) và chỉ chiếu lại phần động (xe, cầu, nước, hạt). Khi camera theo xe luôn dịch nên cần chiếu gần đúng: dịch toàn lô theo vi phân camera (affine 2D) cho tới khi vượt ngưỡng, rồi chiếu lại so le theo ô lưới | −40…−60% `f-project` (phần tĩnh ≈ 70% tam giác); Màn 5: 45→~25 ms, ~+8…12 FPS | Trung bình: sai số affine ở rìa ảnh thấy được ở phối cảnh; cần ngưỡng chặt hoặc chỉ dùng ở camera ortho | A/B ảnh khi camera đang pan; test `scene_geometry_test` + so điểm ảnh giữa chiếu đầy đủ và chiếu gần đúng (≤1 px) |
+| 2 | LOD theo khoảng cách | Mesh nền/đạo cụ có bản thưa (giảm 50–75% tam giác) chọn theo khoảng cách camera và kích thước chiếu (< ~40 px); cây/đá xa thay bằng bản thấp | −20…−30% tam giác vào; ~+3…6 FPS | Trung bình–cao: nhìn thấy "nhảy" khi đổi LOD, đổi mật độ cảnh | Ảnh A/B ba khoảng cách; trễ LOD (hysteresis) ±10% |
+| 3 | Tô màu trên GPU | Truyền pháp tuyến + màu gốc vào shader `depth_scene`, tính Lambert/ambient/sương mù trong fragment/vertex; CPU chỉ biến đổi + cắt + sắp xếp; bóng đọc từ texture bản đồ bóng | −60…−75% `f-project`; có thể chạm 40–60 FPS | Cao: đổi toàn bộ nhìn (bóng mềm, AO, fresnel đang tính CPU), cần dựng lại; phụ thuộc Flutter GPU | Chế độ so sánh hai đường (CPU/GPU) trên cùng khung; chỉ bật khi chênh ≤ vài mã màu |
+| 4 | Tách luồng | Chạy chiếu/tô màu trong isolate phụ (mesh dữ liệu đã là `Float32List`, chuyển bằng `TransferableTypedData`); UI nhận danh sách đỉnh đã đóng gói | Chạy song song 2 khung: ~+30…60% FPS nhưng thêm 1 khung độ trễ | Thấp về hình, cao về độ phức tạp: trạng thái cảnh (hạt, camera, vật động) phải tuần tự hoá; GC | Đo độ trễ nhập liệu (kéo camera) và FPS; test `ambient`/`vehicles` |
+| 5 | Tắt bóng động ở Vừa khi chạy | `movingShadowStride: 0` chỉ lúc chạy thử (giữ khi xây) | Màn 5: +~30%, Màn 11: +~50% (đo trước đây 13,0→21,5 và 7,5→15,2) | Thấy được: xe/cầu không có bóng lúc chạy | Ảnh A/B; có thể thay bằng bóng giả (vệt tối mềm dưới xe) |
+| 6 | Cache bóng động cho cầu | Bóng của cầu không đổi khi chưa có dầm gãy: lưu bản đồ bóng cầu riêng, chỉ vẽ lại bóng xe | −15…−25% chi phí bóng | Thấp | So bản đồ bóng bằng nhau trước/sau |
+| 7 | Mưa vào lớp nhỏ | Vẽ vệt mưa vào ảnh chụp 1/2 độ phân giải lặp lại theo `rainScale`, chỉ dịch pha | −10…−15% CPU mưa | Thấp–trung bình (mưa mềm hơn) | Ảnh mưa A/B; đo CPU mưa/bão |
+
+Thứ tự đề xuất khi có máy: (6) → (7) → (1) cho camera ortho → (5) hoặc bóng giả → (2) → (4) → (3). Hai cái đầu rẻ và rủi ro thấp; (1) có lợi lớn nhất mà không đổi nhìn nếu giữ sai số < 1 px.

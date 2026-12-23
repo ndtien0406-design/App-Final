@@ -13,6 +13,9 @@ tags:
   # Đo hiệu năng, benchmark, công cụ sinh dữ liệu: nhạy với tải máy.
   slow:
     timeout: 3x
+  # Cần điện thoại thật (integration_test, tool/run_spec_walkthrough.ps1, kiểm
+  # bền vững). KHÔNG nằm trong -Fast/-All; chỉ chạy khi người dùng cắm máy.
+  device:
 
 # Mặc định của `flutter test` là 30 giây mỗi test; ảnh/hoạt cảnh vẽ bằng CPU
 # trên máy đang bận có thể chậm hơn nhiều mà không phải lỗi.

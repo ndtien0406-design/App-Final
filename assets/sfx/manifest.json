@@ -116,14 +116,6 @@
    "ms": 500,
    "group": "build"
   },
-  "place_hydraulic_1.ogg": {
-   "ms": 800,
-   "group": "build"
-  },
-  "place_hydraulic_2.ogg": {
-   "ms": 800,
-   "group": "build"
-  },
   "remove_1.ogg": {
    "ms": 313,
    "group": "build"
@@ -337,10 +329,6 @@
    "group": "loop"
   },
   "roll_deck.wav": {
-   "ms": 2600,
-   "group": "loop"
-  },
-  "piston.wav": {
    "ms": 2600,
    "group": "loop"
   },

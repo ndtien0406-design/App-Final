@@ -84,14 +84,9 @@ bool _validateAll(Level level, List<Beam> beams) {
 const Map<int, String> _optimized = {
   1: 'W:0,3 1,2; 4,3 3,2; 1,2 2,1 3,2; 2,1 2,2',
   4: 'S:0,3 1,2; 3,3 2,2/W:3,3 4,2; 6,3 5,2',
-  6: 'C:0,3 0.5,2 1,3; 4,3 3.5,2 3,3; 0.5,2 2,3/H:0,1 0.5,2; 4,1 3.5,2',
   8:
       'R:0,2 1,2 2,1.5 3,1.5 4,1.5 5,1.5 6,1.5 7,1.5 8,2 9,2/'
       'C:0,0 1,2; 0,0 2,1.5; tower_450_0 3,1.5; tower_450_0 4,1.5; tower_450_0 5,1.5; tower_450_0 6,1.5; 9,0 7,1.5; 9,0 8,2',
-  // Màn 11: bỏ sợi tower_7 -> 9,2 của lời giải mẫu: 10 sợi cáp là mức 3 sao.
-  11: 'C:tower_3 2,2; tower_3 3,2; tower_3 4,2; tower_3 5,2; tower_7 5,2; tower_7 6,2; tower_7 7,2; tower_7 8,2; 0,0 1,2; 10,0 9,2',
-  // Màn 12: chỉ 7 dây + 2 pít-tông, rẻ hơn mẫu nhưng sát giới hạn bền.
-  12: 'C:0,3 1,2 1,3; 1,2 2,3; 1,2 3,3; 6,3 5,2; 5,2 5,3; 5,2 4,3; 5,2 3,3/H:1,1 1,2; 5,1 5,2',
 };
 
 void main() {
@@ -116,8 +111,7 @@ void main() {
 
     test('modelsPassWithinTightBudgetsAndSomeStillNeedOptimising', () {
       const margins = [
-        1.2, 1.2, 1.12, 1.12, 1.08, 1.08, 1.12, 1.08, 1.1, 1.06, //
-        1.06, 1.11,
+        1.2, 1.2, 1.12, 1.12, 1.08, 1.09, 1.12, 1.08, 1.1, 1.06, //
       ];
       for (var i = 0; i < Levels.all.length; i++) {
         final level = Levels.all[i];

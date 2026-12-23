@@ -128,7 +128,7 @@ void main() {
       expect(passed, isTrue, reason: '${level.name}: preset không thắng');
     }
 
-    // Chiến dịch hiện có 12 màn (36 sao tối đa): preset phải thắng cả 12.
+    // Chiến dịch hiện có 10 màn (30 sao tối đa): preset phải thắng cả 10.
     expect(rows.length, Levels.all.length);
     expect(rows.every((r) => (r['stars'] as int? ?? 0) >= 1), isTrue);
 

@@ -1235,7 +1235,6 @@ class _AchievementHostState extends State<AchievementHost>
   Set<int> _completedBefore = {};
   List<Beam>? _beamsRef;
   Set<String> _beamIds = {};
-  int _customCount = 0;
   int _pendingSeconds = 0;
   bool _foreground = true;
 
@@ -1248,7 +1247,6 @@ class _AchievementHostState extends State<AchievementHost>
     _sub = _service.unlocks.listen(_enqueue);
     _service.addListener(_rebuild);
     _game.addListener(_onGame);
-    _customCount = _game.customLevels.length;
     _refreshBaseline();
     _clock = Timer.periodic(Duration(seconds: widget.tickSeconds), (_) {
       if (_foreground && _game.screen == AppScreen.play) {
@@ -1329,11 +1327,6 @@ class _AchievementHostState extends State<AchievementHost>
         _beamIds = ids;
         if (added > 0) _service.addBeamsPlaced(math.min(added, 12));
       }
-    }
-    final customs = _game.customLevels.length;
-    if (customs != _customCount) {
-      _customCount = customs;
-      _service.evaluate();
     }
     // Giấy thăng cấp chờ người chơi quay ra khỏi màn chơi.
     if (_service.pendingPromotion != null && screen != AppScreen.play) {

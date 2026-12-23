@@ -92,9 +92,6 @@ void main() {
       ..addPlayTime(87)
       ..addQuests(id, ['demo-objective'])
       ..unlockAchievements({'first_bridge': 1000})
-      ..saveCustomLevel(
-        level.copyWith(id: 1001, isCustom: true, name: 'Cầu mẫu'),
-      )
       ..saveProgress(
         id,
         LevelProgress(
@@ -134,7 +131,6 @@ void main() {
     expect(restored.failCount(id), 1);
     expect(restored.recentRuns.map((r) => r.passed), [true, false]);
     expect(restored.unseenAchievements, {'first_bridge'});
-    expect(restored.customLevels().single.name, 'Cầu mẫu');
     expect(restored.tutorialSeen('tip_snap'), isTrue);
     expect(restored.setting('tutorial_rail_collapsed'), '1');
     expect(restored.setting('music_volume'), '0.27');

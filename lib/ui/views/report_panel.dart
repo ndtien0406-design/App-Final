@@ -30,7 +30,9 @@ class BeamTable extends StatelessWidget {
   final bool scrollRows;
   final String Function(String) pointLabel;
 
-  /// Có thì hiện thêm hai cột "Giá thanh" và "Phụ phí neo".
+  /// Có thì hiện thêm hai cột "Giá thanh" và "Phụ phí neo" (chỉ khi neo tự do
+  /// trên địa hình bật: `Terrain.freeAnchoring`; mặc định tắt thì chi phí chỉ
+  /// là giá thanh theo độ dài, không có cột phụ phí).
   final Level? level;
   final bool showTotal;
 
@@ -43,13 +45,15 @@ class BeamTable extends StatelessWidget {
 
   static String money(int v) => '\$$v';
 
+  bool get _anchorFee => level != null && Terrain.freeAnchoring;
+
   Widget _line(
     List<String> cells, {
     bool heading = false,
     bool shaded = false,
     bool total = false,
   }) {
-    final flex = level == null
+    final flex = !_anchorFee
         ? const [14, 9, 8, 7]
         : const [13, 7, 6, 6, 6, 7];
     Widget cell(String text, int i) => WesternLabel(
@@ -78,7 +82,7 @@ class BeamTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lv = level;
+    final lv = _anchorFee ? level : null;
     final rows = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

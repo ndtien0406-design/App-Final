@@ -104,41 +104,7 @@ class SceneGrid {
         1.8 * math.sin(wx * 0.16 + z * 0.21 + phase) +
         0.85 * math.cos(z * 0.49 - wx * 0.3) +
         0.36 * math.sin(wx * 0.73 + z * 0.51);
-    final natural = road + t * (z > 0.0 ? -1.6 + hills * 0.62 : 1.25 + hills);
-    final bed = _bedWeight(z);
-    if (bed <= 0.0) return natural;
-    final target = road + (level.id == 11 ? kRailBedLift : kQuayLift);
-    return natural + (target - natural) * bed;
-  }
-
-  /// Z of the flat strip the railway (level 11) or the quay (level 12) sits
-  /// on, behind the bridge plane.
-  static const double kRailZ = -7.2;
-  static const double kQuayZ = -5.8;
-  double get bedZ => level.id == 12 ? kQuayZ : kRailZ;
-
-  /// Raised-bed heights above the road line.
-  static const double kRailBedLift = 0.55;
-  static const double kQuayLift = 0.3;
-
-  /// Half width (z) of the rail / quay strip drawn by the scenery layer.
-  double get bedHalf => level.id == 11 ? 0.8 : (level.id == 12 ? 3.1 : 0.0);
-
-  /// True when a prop of radius [r] at (x, z) would stand on the rails or the
-  /// quay deck (outside the bridge span).
-  bool onBed(double x, double z, double r) {
-    final half = bedHalf;
-    if (half == 0.0 || (x > left && x < right)) return false;
-    return (z - bedZ).abs() < half + r * 0.8;
-  }
-
-  /// 1 on the bed strip, easing to 0 about two units away. Zero for levels
-  /// without a bed.
-  double _bedWeight(double z) {
-    if (level.id != 11 && level.id != 12) return 0.0;
-    final d = (z - bedZ).abs();
-    final t = ((d - 1.6) / 1.8).clamp(0.0, 1.0);
-    return 1.0 - t * t * (3 - 2 * t);
+    return road + t * (z > 0.0 ? -1.6 + hills * 0.62 : 1.25 + hills);
   }
 }
 
@@ -449,7 +415,7 @@ class PropsData {
 
 /// Slightly denser-near-bridge / lighter-far grid for crisp 60-120 FPS pure-Dart rendering with 1:1 visual silhouette.
 TerrainData buildTerrainData(SceneGrid g) {
-  final look = SceneStyle.look(g.level.sceneBiome);
+  final look = SceneStyle.look(g.level.biome);
   final cliff = MeshData();
   final band = MeshData();
   final strata = MeshData();
@@ -1043,13 +1009,13 @@ TerrainData buildTerrainData(SceneGrid g) {
 Vec3 windmillHub(SceneGrid grid) {
   // Levels 11 and 12 run a rail line / quay along z = -7.2 / -5.8: stand the
   // mill well behind it.
-  final z = grid.bedHalf > 0.0 ? -11.4 : -7.9;
+  final z = -7.9;
   final x = grid.bankEdge(1, z) + 5.2;
   return Vec3(x, grid.bankHeight(1, x, z) + 3.35, z);
 }
 
 PropsData buildPropsData(SceneGrid g) {
-  final look = SceneStyle.look(g.level.sceneBiome);
+  final look = SceneStyle.look(g.level.biome);
   final cactus = MeshData();
   final bush = MeshData();
   final rock = MeshData();

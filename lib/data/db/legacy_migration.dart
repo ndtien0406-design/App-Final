@@ -16,7 +16,6 @@ const Map<String, String> kLegacyStatKeys = {
   'stat_play': 'play_seconds',
   'stat_runs': 'runs',
   'stat_fails': 'failures',
-  'stat_custom': 'custom_levels_made',
 };
 
 const List<String> _boolSettings = [
@@ -222,30 +221,6 @@ LegacyImport readLegacyPrefs(SharedPreferences prefs, int now) {
     used.add('ach_unlocked');
   }
   if (prefs.containsKey('ach_unseen')) used.add('ach_unseen');
-
-  // ---- Màn tự tạo ----
-  final custom = prefs.get('custom_levels');
-  if (custom is String && custom.isNotEmpty) {
-    try {
-      final arr = jsonDecode(custom) as List;
-      for (var i = 0; i < arr.length; i++) {
-        final o = arr[i] as Map<String, dynamic>;
-        final id = (o['id'] as num).toInt();
-        // Giữ thứ tự cũ: dòng đầu có created_at nhỏ nhất.
-        final at = now - (arr.length - i);
-        batch.customLevels[id] = CustomLevelRow(
-          id,
-          (o['name'] as String?) ?? 'Màn $id',
-          jsonEncode(o),
-          createdAt: at,
-          updatedAt: at,
-        );
-      }
-      used.add('custom_levels');
-    } catch (_) {
-      // JSON hỏng: để nguyên khóa cũ làm bản sao lưu.
-    }
-  }
 
   // ---- Hướng dẫn ----
   final done = stringList('tutorial_done_levels');

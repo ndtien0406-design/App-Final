@@ -166,51 +166,46 @@ void main() {
     expect(math.min(cam.pitch, 1), closeTo(0.3, 1e-9));
   });
 
-  testWidgets('ViewAngleControl: presets and orbit knob drive the controller', tags: 'widget', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(800, 600);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    final cam = BuildCameraController()..attach(size);
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: ViewAngleControl(controller: cam),
+  testWidgets(
+    'ViewAngleControl: 2D and 3D drive the controller',
+    tags: 'widget',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final cam = BuildCameraController()..attach(size);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ViewAngleControl(controller: cam),
+          ),
         ),
-      ),
-    );
-    // Touch targets are at least 48dp.
-    for (final k in ['view-2d', 'view-3d', 'view-left', 'view-right']) {
-      final r = tester.getRect(find.byKey(ValueKey(k)));
-      expect(r.width, greaterThanOrEqualTo(48));
-      expect(r.height, greaterThanOrEqualTo(48));
-    }
-    await tester.tap(find.byKey(const ValueKey('view-3d')));
-    for (var i = 0; i < 40; i++) {
-      cam.tick(0.016);
-    }
-    await tester.pump();
-    expect(cam.currentPreset, ViewPreset.tilt3D);
+      );
+      // Touch targets are at least 48dp.
+      for (final k in ['view-2d', 'view-3d']) {
+        final r = tester.getRect(find.byKey(ValueKey(k)));
+        expect(r.width, greaterThanOrEqualTo(48));
+        expect(r.height, greaterThanOrEqualTo(48));
+      }
+      await tester.tap(find.byKey(const ValueKey('view-3d')));
+      for (var i = 0; i < 40; i++) {
+        cam.tick(0.016);
+      }
+      await tester.pump();
+      expect(cam.currentPreset, ViewPreset.tilt3D);
 
-    await tester.tap(find.byKey(const ValueKey('view-2d')));
-    for (var i = 0; i < 40; i++) {
-      cam.tick(0.016);
-    }
-    await tester.pump();
-    expect(cam.isOrtho2D, isTrue);
+      await tester.tap(find.byKey(const ValueKey('view-2d')));
+      for (var i = 0; i < 40; i++) {
+        cam.tick(0.016);
+      }
+      await tester.pump();
+      expect(cam.isOrtho2D, isTrue);
 
-    await tester.drag(
-      find.byKey(const ValueKey('view-orbit')),
-      const Offset(-60, 50),
-    );
-    await tester.pump();
-    expect(cam.yaw, greaterThan(0.1));
-    expect(cam.pitch, greaterThan(0.1));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 1));
-  });
+      expect(find.text('Đặt lại'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
 }

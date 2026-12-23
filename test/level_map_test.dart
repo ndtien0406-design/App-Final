@@ -18,6 +18,7 @@ import 'package:xuong_cau_flutter/scene/river_map.dart';
 import 'package:xuong_cau_flutter/ui/theme/western_theme.dart';
 import 'package:xuong_cau_flutter/ui/view_models/game_view_model.dart';
 import 'package:xuong_cau_flutter/ui/views/menu_screens.dart';
+import 'package:xuong_cau_flutter/ui/views/progress_screens.dart';
 import 'support/test_env.dart';
 
 /// Số màn trong bộ màn chính (6 màn Hẻm Đá Đỏ + các màn Đèo Tuyết).
@@ -121,7 +122,7 @@ void main() {
       find.text('Hẻm Đá Đỏ'),
       findsNothing,
     ); // nhãn vẽ trên giấy, không phải tab
-    expect(find.text('Màn tự tạo'), findsOneWidget);
+    expect(find.text('Màn tự tạo'), findsNothing);
     expect(find.text('0/$_n màn đã qua'), findsOneWidget);
     expect(find.text('0/${_n * 3}'), findsOneWidget);
     for (var i = 1; i <= _n; i++) {
@@ -157,7 +158,7 @@ void main() {
     }
     for (final f in [
       find.byWidgetPredicate((w) => w is SquareButton),
-      find.byType(SecondaryButton),
+      find.byType(RankChip),
     ]) {
       final r = _rect(tester, f);
       expect(safe.contains(r.topLeft) && safe.contains(r.bottomRight), isTrue);
@@ -215,24 +216,27 @@ void main() {
     await _snap(tester, key, 'level_map_all');
   });
 
-  testWidgets('Màn tự tạo mở thành danh sách riêng và đóng lại được', (
+  testWidgets('bản đồ gọn ở khung ngang 760dp và bỏ lối vào màn cũ', (
     tester,
   ) async {
     await _loadFonts(tester);
     final key = GlobalKey();
-    await _pumpMap(tester, key, _prefs({}, 0));
-    await tester.tap(find.text('Màn tự tạo'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Màn của bạn'), findsOneWidget);
-    expect(find.text('Tạo màn mới'), findsOneWidget);
-    await _snap(tester, key, 'level_map_custom');
-    await tester.tap(
-      find.byWidgetPredicate(
-        (w) => w is SquareButton && w.label == 'Đóng danh sách',
+    final game = await _pumpMap(tester, key, _prefs({1: 3}, 7001));
+    tester.view.physicalSize = const Size(2280, 1220);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(size: Size(760, 406.67)),
+          child: LevelMapScreen(game: game),
+        ),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Màn của bạn'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(game.level.id, 2);
+    expect(find.text('Màn tự tạo'), findsNothing);
+    expect(find.text('1/$_n màn đã qua').hitTestable(), findsOneWidget);
+    expect(find.text('3/${_n * 3}').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

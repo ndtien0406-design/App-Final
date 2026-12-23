@@ -341,7 +341,7 @@ void main() {
 
     test('loop wavs keep the duration the manifest declares', () {
       final manifest = File('assets/sfx/manifest.json').readAsStringSync();
-      for (final name in const ['eng_sports', 'eng_suv', 'eng_truck', 'eng_fire', 'roll_deck', 'eng_delivery', 'roll_dirt', 'piston']) {
+      for (final name in const ['eng_sports', 'eng_suv', 'eng_truck', 'eng_fire', 'roll_deck', 'eng_delivery', 'roll_dirt']) {
         final bytes = File('assets/sfx/$name.wav').readAsBytesSync();
         final bd = ByteData.sublistView(bytes);
         final rate = bd.getUint32(24, Endian.little);

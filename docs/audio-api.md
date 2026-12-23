@@ -38,7 +38,7 @@ Tuỳ chọn: `AudioService.music?.autoThunder = true` để âm thanh tự phá
 
 ### Ứng suất cầu
 `setStrain` không dùng Timer: gọi mỗi frame (hoặc khi đổi) là đủ; có làm mượt (lên nhanh, xuống chậm). Dưới 0.18 im lặng; 0.2–0.5 kẽo kẹt gỗ/dây thưa, 0.55–0.85 thêm
-tiếng rên kim loại dài, ≥0.88 xen tiếng gỗ nứt; tần suất 1,7 s → 0,26 s. `material` chọn âm (cable → dây, steel/hydraulic → kim loại, còn lại → gỗ).
+tiếng rên kim loại dài, ≥0.88 xen tiếng gỗ nứt; tần suất 1,7 s → 0,26 s. `material` chọn âm (cable → dây, steel → kim loại, còn lại → gỗ).
 Đồng thời `setStrain` đẩy lớp nhạc căng thẳng (`amb_tension.ogg`: nhịp tim + trầm) vào khi đang chạy thử, mạnh dần từ 0.45 đến 0.95.
 `SfxService.wheels(...)` **đã tự gọi** logic này từ `stress` (`maxStressRatio`) khi xe đang trên cầu, nên không cần làm gì thêm; nếu gọi `setStrain` tường minh
 thì nó được ưu tiên 0,6 s.

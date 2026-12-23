@@ -134,13 +134,13 @@ void main() {
       final s = Structure(Lattice.resolve(level, beams), beams, 1.0);
       final free = !s.members[0].b.isFixed ? s.members[0].b : s.members[0].a;
       free.px = 0.5;
-      s.accumulate(0.0, false);
+      s.accumulate(0.0);
       expect(free.fx, equals(0.0));
       expect(free.fy, equals(0.0));
       s.stress();
       expect(s.members[0].stressRatio, equals(0.0));
       free.px = 1.1;
-      s.accumulate(0.0, false);
+      s.accumulate(0.0);
       expect(free.fx, lessThan(0));
     });
 
@@ -182,7 +182,7 @@ void main() {
         ),
       ], 1.0);
       for (var i = 0; i < 4800; i++) {
-        s.accumulate(kGravity, false);
+        s.accumulate(kGravity);
         s.integrate(1.0 / 480, 1.5, 100.0, 100.0);
       }
       final node = s.members[0].b;

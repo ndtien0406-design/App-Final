@@ -40,7 +40,6 @@ void main() {
     ('L1-night', 1, DayTime.night, WeatherKind.night, false, 1.0, 0),
     ('L3-rain', 3, DayTime.afternoon, WeatherKind.rain, false, 1.0, 0),
     ('L8-afternoon', 8, DayTime.afternoon, WeatherKind.day, false, 1.0, 0),
-    ('L11-afternoon', 11, DayTime.afternoon, WeatherKind.day, false, 1.0, 0),
     ('L5-sunset', 5, DayTime.sunset, WeatherKind.day, false, 1.0, 0),
     ('L1-zoom2', 1, DayTime.afternoon, WeatherKind.day, true, 2.0, 0),
   ];

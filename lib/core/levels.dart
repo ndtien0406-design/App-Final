@@ -345,7 +345,7 @@ Level _level4() => _withPresets(
     story:
         'Xe cứu hỏa chạy gấp tới đám cháy bên kia sông, nặng ơi là nặng! Có cái trụ đá giữa vực để tựa, nhưng gỗ không gánh nổi — tới lúc xài thép rồi nghen.',
     weather: 'day',
-    timeOfDay: 17.0,
+    timeOfDay: 15.0,
     budget: 1630,
     thriftyCost: 1270,
     startAnchorId: _id(0, 2),
@@ -431,7 +431,7 @@ Level _level5() => _withPresets(
         'Xe rally rời trạm xa. Treo mặt cầu để chừa luồng cho tàu buồm đi qua đá ngầm.',
     story:
         'Sương sớm giăng kín mặt sông, tàu buồm sắp lách qua đá ngầm. Gầm cầu mà thấp là cột buồm quật gãy liền, nên cứ treo cầu lên cho thoáng đường tàu.',
-    weather: 'rain',
+    weather: 'day',
     timeOfDay: 9.5,
     budget: 1200,
     thriftyCost: 1110,
@@ -504,16 +504,16 @@ Level _level5() => _withPresets(
 Level _level6() => _withPresets(
   Level(
     id: 6,
-    name: 'Màn 6: Cầu Rút Thủy Lực',
-    subtitle: 'Khớp tách và pít-tông',
+    name: 'Màn 6: Cầu Treo Qua Kênh',
+    subtitle: 'Cáp treo trên luồng tàu',
     description:
-        'Khớp mặt đường giữa sông là khớp tách. Pít-tông thủy lực kéo hai cánh cầu lên cho tàu qua, rồi hạ xuống đón xe.',
+        'Treo mặt cầu bằng cáp từ hai bờ. Giữ khoảng trống bên dưới cho tàu đi qua.',
     story:
-        'Tàu cột buồm cao đang vào kênh, cầu phải biết nâng mình lên! Hai pít-tông thủy lực kéo hai cánh cầu dậy, tàu qua rồi mới hạ xuống cho xe chạy.',
+        'Tàu buồm sắp vào kênh rồi. Giăng cáp từ các neo trên cao để đỡ xe địa hình và chừa luồng trống dưới gầm cầu nghen!',
     weather: 'day',
     timeOfDay: 7.0,
-    budget: 1320,
-    thriftyCost: 1160,
+    budget: 1100,
+    thriftyCost: 1020,
     startAnchorId: _id(0, 3),
     endAnchorId: _id(4, 3),
     gridWidth: 5,
@@ -533,12 +533,12 @@ Level _level6() => _withPresets(
         0xFF38BDF8,
       ),
     ],
-    starCheckpoints: [_star('star_6_1', 2.0, 3.0, 'Sao Khớp Tách Giữa Sông')],
+    starCheckpoints: [_star('star_6_1', 2.0, 3.0, 'Sao Giữa Kênh')],
     boatChallenge: const BoatChallenge(
       enabled: true,
       x: 2.0,
-      minClearanceY: 2.45,
-      label: 'Luồng tàu cột buồm cao: cần nâng cầu bằng thủy lực',
+      minClearanceY: 3.45,
+      label: 'Luồng tàu buồm: chừa khoảng trống dưới gầm cầu',
     ),
     anchors: [
       _ground(0, 0),
@@ -561,14 +561,10 @@ Level _level6() => _withPresets(
     ],
     sideQuests: [_within(5.6), _calm(72), _wreck(50)],
     difficulty: 5,
-    allowedMaterials: BridgeMaterial.values,
-    splitJoints: {Lattice.id(2.0, 3.0)},
   ),
   (l) => [
     ...l.chain(BridgeMaterial.road, '0,3 1,3 2,3 3,3 4,3'),
-    ...l.chain(BridgeMaterial.cable, '0,3 0.5,2 1,3; 3,2 3,3; 3,2 2,3'),
-    ...l.chain(BridgeMaterial.wood, '4,3 3,2'),
-    ...l.chain(BridgeMaterial.hydraulic, '0,1 0.5,2; 4,1 3,2'),
+    ...l.chain(BridgeMaterial.cable, '0,1 1,3; 0,1 2,3; 4,1 2,3; 4,1 3,3'),
   ],
 );
 
@@ -673,8 +669,8 @@ Level _level8() => _withPresets(
     description:
         'Xe tải nặng qua nhịp rộng 9 ô. Văng cáp từ tháp giữa sông để chia tải dọc mặt cầu.',
     story:
-        'Sông rộng chín ô, mưa rả rích hoài. Dựng cái tháp giữa sông rồi văng cáp tỏa ra như cánh quạt, xe tải nặng chạy tới đâu cáp gánh tới đó.',
-    weather: 'rain',
+        'Sông rộng chín ô, xe tải chở hàng đang chờ bên bờ. Dựng cái tháp giữa sông rồi văng cáp tỏa ra như cánh quạt, xe tải nặng chạy tới đâu cáp gánh tới đó.',
+    weather: 'day',
     timeOfDay: 14.0,
     budget: _kBudget8,
     thriftyCost: _kThrifty8,
@@ -747,7 +743,7 @@ Level _level9() => _withPresets(
     story:
         'Chiều tà, thung lũng đá vụn đỏ như lửa. Xe lấy đà từ trên dốc rồi lao xuống cầu, đầu cầu bên thấp chịu cú đập mạnh nhất — gia cố chỗ đó trước.',
     weather: 'day',
-    timeOfDay: 18.0,
+    timeOfDay: 16.0,
     budget: _kBudget9,
     thriftyCost: _kThrifty9,
     startAnchorId: _id(0, 2),
@@ -817,7 +813,7 @@ Level _level10() => _withPresets(
         'Xe cứu hỏa đổ đèo từ lưng chừng sườn tuyết. Nâng giữa nhịp và giăng cáp từ hai bờ để chia tải khi xe vào cầu.',
     story:
         'Tuyết phủ trắng đèo, xe cứu hỏa hạng nặng từ lưng chừng núi đổ xuống cứu cả bản. Nâng giữa nhịp, giăng cáp hai bờ — cầu phải chịu nổi cú lao đèo.',
-    weather: 'rain',
+    weather: 'day',
     timeOfDay: 15.0,
     budget: _kBudget10,
     thriftyCost: _kThrifty10,
@@ -877,205 +873,6 @@ Level _level10() => _withPresets(
   ],
 );
 
-const int _kBudget11 = 2700;
-const int _kThrifty11 = 2450;
-const int _kCalm11 = 88;
-const String _kModel11 =
-    'tower_3 2,2; tower_3 3,2; tower_3 4,2; tower_3 5,2; tower_7 5,2; tower_7 6,2; tower_7 7,2; tower_7 8,2; tower_7 9,2; 0,0 1,2; 10,0 9,2';
-
-const int _kBudget12 = 2230;
-const int _kThrifty12 = 1800;
-const int _kCalm12 = 80;
-const double _kQuestTime12 = 7.2;
-const int _kQuestWreck12 = 30;
-const String _kModel12Cable =
-    '0,3 1,2 1,3; 1,2 2,3; 1,2 3,3; 6,3 5,2; 5,2 5,3; 5,2 4,3; 5,2 3,3; 0,1 2,3; 6,1 4,3';
-const String _kModel12Hydraulic = '1,1 1,2; 5,1 5,2';
-
-Level _level11() => _withPresets(
-  Level(
-    id: 11,
-    name: 'Màn 11: Vực Tàu Hỏa',
-    subtitle: 'Đầu máy hơi nước qua hẻm trụ gỗ',
-    description:
-        'Đầu máy hơi nước nặng nhất vùng phải qua hẻm rộng 10 ô, giữa hẻm chỉ còn hai trụ gỗ cũ nhô cao. Dựng cầu và giăng cáp từ đầu trụ để chia tải cho từng nhịp.',
-    story:
-        'Ông Tám bác tài tàu dặn: "Con Hỏa Mã nặng bằng cả chục xe bán tải, hổng tin thì cứ thử!" '
-        'Hai trụ gỗ già giữa hẻm cọt kẹt cả ngày, nhưng đầu trụ còn trụ vững để neo cáp. '
-        'Giăng cho khéo nghen, rớt xuống vực là hết chuyến tàu chiều.',
-    weather: 'day',
-    timeOfDay: 17.6,
-    budget: _kBudget11,
-    thriftyCost: _kThrifty11,
-    startAnchorId: _id(0, 2),
-    endAnchorId: _id(10, 2),
-    gridWidth: 11,
-    gridHeight: 6,
-    unitRate: 100,
-    maxBeamLength: 2.3,
-    biome: 'sunset',
-    vehicleStart: VehicleStart.near,
-    convoy: [
-      _car(
-        'v1',
-        'Đầu Máy Hơi Nước Hỏa Mã',
-        VehicleType.truck,
-        3.0,
-        0.38,
-        0.0,
-        0xFF334155,
-      ),
-    ],
-    starCheckpoints: [
-      _star('star_11_1', 1.5, 2.0, 'Sao Nhịp Đầu Hẻm'),
-      _star('star_11_2', 5.0, 2.0, 'Sao Giữa Hai Trụ'),
-      _star('star_11_3', 8.5, 2.0, 'Sao Ga Cuối'),
-    ],
-    anchors: [
-      _ground(0, 0),
-      _ground(10, 0),
-      _start(0, 2),
-      _end(10, 2),
-      _ground(0, 3),
-      _ground(10, 3),
-      _ground(3, 3),
-      _ground(7, 3),
-      const Anchor(id: 'tower_3', x: 3.0, y: 0.0, isGround: true),
-      const Anchor(id: 'tower_7', x: 7.0, y: 0.0, isGround: true),
-    ],
-    obstacles: const [
-      Obstacle(
-        id: 'gorge_w',
-        x: 0.5,
-        y: 3.5,
-        width: 2.2,
-        height: 2.0,
-        label: 'Vực Tây',
-        type: 'abyss',
-      ),
-      Obstacle(
-        id: 'gorge_m',
-        x: 3.3,
-        y: 3.5,
-        width: 3.4,
-        height: 2.0,
-        label: 'Vực Giữa',
-        type: 'abyss',
-      ),
-      Obstacle(
-        id: 'gorge_e',
-        x: 7.3,
-        y: 3.5,
-        width: 2.2,
-        height: 2.0,
-        label: 'Vực Đông',
-        type: 'abyss',
-      ),
-    ],
-    sideQuests: [
-      _calm(_kCalm11),
-      _only('Chỉ dùng mặt đường và cáp', const [BridgeMaterial.cable]),
-      _tall(1),
-    ],
-    difficulty: 5,
-    allowedMaterials: const [
-      BridgeMaterial.road,
-      BridgeMaterial.wood,
-      BridgeMaterial.cable,
-      BridgeMaterial.steel,
-    ],
-  ),
-  (l) => [
-    ...l.chain(
-      BridgeMaterial.road,
-      '0,2 1,2 2,2 3,2 4,2 5,2 6,2 7,2 8,2 9,2 10,2',
-    ),
-    ...l.chain(BridgeMaterial.cable, _kModel11),
-  ],
-);
-
-Level _level12() => _withPresets(
-  Level(
-    id: 12,
-    name: 'Màn 12: Hẻm Bão Đêm',
-    subtitle: 'Cầu nâng trong bão',
-    description:
-        'Đêm bão, tàu hơi nước cột buồm cao ngược hẻm. Nâng hai cánh cầu bằng pít-tông cho tàu lách qua rồi hạ xuống kịp đón chuyến xe tải thuốc cuối đêm.',
-    story:
-        'Gió gào, sấm rền, nước sông nổi sóng bạc đầu nghen! '
-        'Tàu Bão Đêm tới đúng giờ là cầu phải nâng lên liền, không là cột buồm quật gãy nhịp giữa. '
-        'Xe tải chở thuốc cho cả thị trấn đang chờ đầu cầu — nâng nhanh, hạ chắc, hổng được sập giữa hẻm.',
-    weather: 'storm',
-    timeOfDay: 22.5,
-    budget: _kBudget12,
-    thriftyCost: _kThrifty12,
-    startAnchorId: _id(0, 3),
-    endAnchorId: _id(6, 3),
-    gridWidth: 7,
-    gridHeight: 6,
-    unitRate: 100,
-    maxBeamLength: 2.3,
-    biome: 'alpine',
-    vehicleStart: VehicleStart.near,
-    convoy: [
-      _car(
-        'v1',
-        'Xe Tải Chở Thuốc Đêm',
-        VehicleType.truck,
-        2.2,
-        0.43,
-        2.2,
-        0xFF38BDF8,
-      ),
-    ],
-    starCheckpoints: [
-      _star('star_12_1', 1.5, 3.0, 'Sao Cánh Tây'),
-      _star('star_12_2', 3.0, 3.0, 'Sao Khớp Nâng'),
-      _star('star_12_3', 4.5, 3.0, 'Sao Cánh Đông'),
-    ],
-    boatChallenge: const BoatChallenge(
-      enabled: true,
-      x: 3.0,
-      minClearanceY: 2.4,
-      label: 'Tàu Bão Đêm cột buồm cao: phải nâng cầu bằng thủy lực',
-    ),
-    anchors: [
-      _start(0, 3),
-      _end(6, 3),
-      _ground(0, 0),
-      _ground(6, 0),
-      _ground(0, 1),
-      _ground(6, 1),
-      _ground(1, 1),
-      _ground(5, 1),
-    ],
-    obstacles: const [
-      Obstacle(
-        id: 'canal_12',
-        x: 0.6,
-        y: 4.1,
-        width: 4.8,
-        height: 1.5,
-        label: 'Luồng tàu nổi sóng',
-        type: 'water',
-      ),
-    ],
-    sideQuests: [
-      _calm(_kCalm12),
-      _wreck(_kQuestWreck12),
-      _within(_kQuestTime12),
-    ],
-    difficulty: 5,
-    allowedMaterials: BridgeMaterial.values,
-    splitJoints: {Lattice.id(3.0, 3.0)},
-  ),
-  (l) => [
-    ...l.chain(BridgeMaterial.road, '0,3 1,3 2,3 3,3 4,3 5,3 6,3'),
-    ...l.chain(BridgeMaterial.cable, _kModel12Cable),
-    ...l.chain(BridgeMaterial.hydraulic, _kModel12Hydraulic),
-  ],
-);
-
 List<Level> builtInLevels() => [
   _level1(),
   _level2(),
@@ -1087,6 +884,4 @@ List<Level> builtInLevels() => [
   _level8(),
   _level9(),
   _level10(),
-  _level11(),
-  _level12(),
 ];

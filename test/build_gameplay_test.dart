@@ -38,27 +38,29 @@ Anchor _fixed(GameViewModel g, String id) =>
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('đặt điểm tự do', () {
-    testWidgets('khớp tự do ở vị trí bất kỳ, hoàn tác/làm lại', (tester) async {
+  group('đặt điểm trên lưới', () {
+    testWidgets('khớp trên nút lưới, ngón tay lệch vẫn ghim nút; hoàn tác/làm lại', (
+      tester,
+    ) async {
       final game = await _newGame();
       addTearDown(game.dispose);
       game.material = BridgeMaterial.wood;
       final start = _fixed(game, game.level.startAnchorId);
 
-      final snap = game.snapAt(0.95, 1.70, from: start, radius: 0.04);
-      expect(snap.kind, isNot(SnapKind.joint));
-      expect(snap.anchor.id, Lattice.id(0.95, 1.7));
+      final snap = game.snapAt(0.95, 1.70, from: start, radius: 0.3);
+      expect(snap.kind, SnapKind.grid);
+      expect(snap.anchor.id, Lattice.id(1.0, 1.5));
       expect(game.commitConnect(start, snap), isTrue);
       expect(game.beams.length, 1);
-      expect(game.level.anchors.any((a) => a.id == 'j_95_170'), isTrue);
+      expect(game.level.anchors.any((a) => a.id == 'j_100_150'), isTrue);
       expect(game.canUndo, isTrue);
 
       game.undo();
       expect(game.beams, isEmpty);
-      expect(game.level.anchors.any((a) => a.id == 'j_95_170'), isFalse);
+      expect(game.level.anchors.any((a) => a.id == 'j_100_150'), isFalse);
       game.redo();
       expect(game.beams.length, 1);
-      expect(game.level.anchors.any((a) => a.id == 'j_95_170'), isTrue);
+      expect(game.level.anchors.any((a) => a.id == 'j_100_150'), isTrue);
     });
 
     testWidgets('từ chối điểm vi phạm luật (quá dài, ngoài vùng)', (
@@ -76,28 +78,49 @@ void main() {
       expect(game.check(start, out.anchor).allowed, isFalse);
     });
 
-    testWidgets('bắt trung điểm tự chia đôi thanh rồi nối, một bước hoàn tác', (
+    testWidgets('kéo ngẫu nhiên: mọi đầu thanh rơi vào nút lưới hoặc neo cố định', (
       tester,
     ) async {
       final game = await _newGame();
       addTearDown(game.dispose);
       game.material = BridgeMaterial.wood;
-      final start = _fixed(game, game.level.startAnchorId);
-      final top = game.snapAt(1.0, 1.0, from: start, radius: 0.03);
-      game.commitConnect(start, top);
-      final b = game.beams.first;
-      expect(game.beams.length, 1);
+      var seed = 7;
+      double rnd() {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed / 0x7fffffff;
+      }
 
-      // nối từ neo cuối tới trung điểm thanh đó
-      final end = _fixed(game, game.level.endAnchorId);
-      final mid = game.snapAt(0.5, 1.5, from: end, radius: 0.2);
-      expect(mid.kind, SnapKind.midpoint);
-      expect(mid.beamId, b.id);
-      game.material = BridgeMaterial.steel;
-      // Quá xa từ neo cuối: không nối được, nhưng thiết kế phải còn nguyên.
-      expect(game.commitConnect(end, mid), isFalse);
-      expect(game.beams.length, 1);
-      expect(game.beams.first.id, b.id);
+      final nodes = {
+        for (final p in Lattice.points(game.base)) (p.x, p.y),
+        for (final a in game.base.anchors) (a.x, a.y),
+      };
+      final from = [
+        for (final a in game.level.anchors)
+          if (a.isGround || a.isStart || a.isEnd) a,
+      ];
+      var placed = 0;
+      for (var i = 0; i < 300 && placed < 14; i++) {
+        final fa = i % 3 == 0 || game.level.anchors.length < 3
+            ? from[(rnd() * from.length).floor() % from.length]
+            : game.level.anchors[(rnd() * game.level.anchors.length).floor() %
+                  game.level.anchors.length];
+        final x = fa.x + (rnd() - 0.5) * 2.6;
+        final y = fa.y + (rnd() - 0.5) * 2.6;
+        final snap = game.snapAt(x, y, from: fa, radius: 0.3);
+        if (game.commitConnect(fa, snap)) placed++;
+      }
+      expect(placed, greaterThan(3));
+      for (final b in game.beams) {
+        for (final id in [b.fromId, b.toId]) {
+          final a = game.point(id)!;
+          expect(
+            nodes.any((n) => (n.$1 - a.x).abs() < 1e-6 && (n.$2 - a.y).abs() < 1e-6),
+            isTrue,
+            reason: 'đầu thanh $id ngoài lưới',
+          );
+          expect(id.startsWith('t_'), isFalse);
+        }
+      }
     });
   });
 
@@ -153,50 +176,6 @@ void main() {
 
       game.undo();
       expect(game.beams.any((b) => b.toId == Lattice.id(1.0, 1.0)), isTrue);
-    });
-
-    testWidgets('đối xứng: thêm, dời, xoá, đổi vật liệu đều có bản sao', (
-      tester,
-    ) async {
-      final game = await _newGame();
-      addTearDown(game.dispose);
-      game.toggleSymmetry();
-      expect(game.symmetry, isTrue);
-      game.material = BridgeMaterial.road;
-      final start = _fixed(game, game.level.startAnchorId);
-      expect(
-        game.commitConnect(
-          start,
-          game.snapAt(0.5, 1.5, from: start, radius: 0.03),
-        ),
-        isTrue,
-      );
-      expect(game.beams.length, 2, reason: 'phải có thanh phản chiếu');
-      final ids = game.beams.map((b) => b.id).toList();
-      expect(
-        game.beams.any((b) => b.toId == Lattice.id(3.5, 1.5)),
-        isTrue,
-        reason: 'khớp phản chiếu qua trục x=2',
-      );
-
-      // dời khớp trái, khớp phải theo
-      expect(game.commitMove({Lattice.id(0.5, 1.5): (0.5, 1.0)}), isTrue);
-      expect(game.beams.any((b) => b.toId == Lattice.id(0.5, 1.0)), isTrue);
-      expect(game.beams.any((b) => b.toId == Lattice.id(3.5, 1.0)), isTrue);
-
-      // đổi vật liệu cả cặp khi chọn một thanh
-      game.pointer.setSelection(beams: {ids.first}, joints: const {});
-      expect(game.setSelectionMaterial(BridgeMaterial.wood), isTrue);
-      expect(
-        game.beams.every((b) => b.material == BridgeMaterial.wood),
-        isTrue,
-      );
-
-      // xoá một thanh xoá luôn thanh đối xứng, một bước hoàn tác
-      game.remove(game.beams.first.id);
-      expect(game.beams, isEmpty);
-      game.undo();
-      expect(game.beams.length, 2);
     });
 
     testWidgets('chọn nhiều: nhân đôi, xoá, đổi vật liệu', (tester) async {
@@ -367,13 +346,51 @@ void main() {
       game.speed = 1.0;
     });
 
-    testWidgets('mọi lời giải có sẵn vẫn nạp được và thắng', (tester) async {
+    testWidgets('xây theo gợi ý thắng cả 10 màn ở mọi chế độ', (tester) async {
       final game = await _newGame();
       addTearDown(game.dispose);
-      for (final level in Levels.all) {
-        final preset = level.presetEvidence!.successful;
-        final result = Rules.evaluate(Lattice.resolve(level, preset), preset);
-        expect(result.passed, isTrue, reason: level.name);
+      for (final mode in BuildMode.values) {
+        game.selectBuildMode(mode);
+        for (final level in Levels.all) {
+          game.play(level, showIntro: false);
+          final entry = game.levelEntry!;
+          game.openLevel(entry);
+          game.endLevelEntry(entry);
+
+          final evidence = level.presetEvidence!;
+          final plan = evidence.successful;
+          final resolved = Lattice.resolve(level, plan);
+          final anchors = {for (final anchor in resolved.anchors) anchor.id: anchor};
+          final reason = '${level.name}, ${mode.label}';
+          for (final beam in plan) {
+            game.material = beam.material;
+            final from = anchors[beam.fromId]!;
+            final to = anchors[beam.toId]!;
+            final snap = game.snapAt(to.x, to.y, from: from, radius: 0.03);
+            expect(game.commitConnect(from, snap), isTrue, reason: reason);
+          }
+          expect(game.checkBridge().passed, isTrue, reason: reason);
+
+          game.runTest();
+          await tester.pump(const Duration(milliseconds: 1100));
+          for (var i = 0; i < 1200 && game.outcome == null; i++) {
+            game.tick(1 / 60);
+          }
+          final outcome = game.outcome;
+          expect(outcome?.passed, isTrue, reason: '$reason: ${outcome?.reason}');
+          expect(outcome!.broken, 0, reason: reason);
+          expect(outcome.peakStress, lessThan(0.9), reason: reason);
+
+          final bare = Simulation(
+            level,
+            evidence.structuralCollapse!,
+            mode.collapseScale,
+          );
+          for (var i = 0; i < 1200 && !bare.failed && !bare.reachedEnd; i++) {
+            bare.step(1 / 60);
+          }
+          expect(bare.failed, isTrue, reason: '$reason: chỉ có mặt đường');
+        }
       }
     });
   });

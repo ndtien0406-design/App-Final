@@ -125,7 +125,7 @@ class DesignRow {
     try {
       final raw = (jsonDecode(beamsJson) as List?) ?? const [];
       return _beams = List.unmodifiable(
-        raw.map((e) => beamFromJson(e as Map<String, dynamic>)),
+        raw.map((e) => beamFromJson(e as Map<String, dynamic>)).whereType<Beam>(),
       );
     } catch (_) {
       return _beams = const [];
@@ -230,38 +230,6 @@ class QuestRow {
   );
 }
 
-/// Bảng `custom_levels`: màn người chơi tự tạo (JSON của [Level]).
-class CustomLevelRow {
-  const CustomLevelRow(
-    this.id,
-    this.name,
-    this.json, {
-    this.createdAt = 0,
-    this.updatedAt = 0,
-  });
-  final int id;
-  final String name;
-  final String json;
-  final int createdAt;
-  final int updatedAt;
-
-  Map<String, Object?> toMap() => {
-    'id': id,
-    'name': name,
-    'json': json,
-    'created_at': createdAt,
-    'updated_at': updatedAt,
-  };
-
-  factory CustomLevelRow.fromMap(Map<String, Object?> m) => CustomLevelRow(
-    (m['id']! as num).toInt(),
-    (m['name'] as String?) ?? '',
-    m['json']! as String,
-    createdAt: (m['created_at'] as num?)?.toInt() ?? 0,
-    updatedAt: (m['updated_at'] as num?)?.toInt() ?? 0,
-  );
-}
-
 /// Bảng `play_history`: một dòng cho mỗi lượt chạy thử cầu.
 class PlayRecord {
   const PlayRecord({
@@ -309,7 +277,6 @@ class StoreSnapshot {
   final Map<String, AchievementRow> achievements = {};
   final Map<String, QuestRow> quests = {};
   final Map<String, int> materials = {};
-  final Map<int, CustomLevelRow> customLevels = {};
 
   /// Các lượt chơi gần nhất, cũ -> mới (bảng đầy đủ nằm trong CSDL).
   final List<PlayRecord> history = [];
@@ -322,7 +289,6 @@ class StoreSnapshot {
       progress.isNotEmpty ||
       stats.isNotEmpty ||
       achievements.isNotEmpty ||
-      customLevels.isNotEmpty ||
       settings.isNotEmpty ||
       tutorial.isNotEmpty ||
       materials.isNotEmpty;
@@ -334,7 +300,6 @@ class StoreSnapshot {
     final p = progress.keys.toList()..sort();
     final d = designs.keys.toList()..sort();
     final best = bestSolutions.keys.toList()..sort();
-    final c = customLevels.keys.toList()..sort();
     final h = history.map((r) => jsonEncode(r.toMap())).join(',');
     return [
       'settings{${sorted<String>(settings, (v) => v)}}',
@@ -345,7 +310,6 @@ class StoreSnapshot {
       'ach{${sorted<AchievementRow>(achievements, (v) => '${v.unlockedAt}/${v.seen}')}}',
       'quests{${sorted<QuestRow>(quests, (v) => '${v.doneAt}')}}',
       'mats{${sorted<int>(materials, (v) => '$v')}}',
-      'custom{${c.map((k) => jsonEncode(customLevels[k]!.toMap())).join(';')}}',
       'tutorial{${sorted<bool>(tutorial, (v) => '$v')}}',
       'history{$historyTotal:$h}',
       'sample{${meta['sample_profile'] ?? ''}}',
@@ -362,7 +326,6 @@ class StoreSnapshot {
     'achievements': [for (final r in achievements.values) r.toMap()],
     'quests': [for (final r in quests.values) r.toMap()],
     'materials': materials,
-    'customLevels': [for (final r in customLevels.values) r.toMap()],
     'history': [for (final r in history) r.toMap()],
     'tutorial': tutorial,
     'historyTotal': historyTotal,
@@ -409,10 +372,6 @@ class StoreSnapshot {
     s.materials.addAll(
       Map<String, int>.from(j['materials'] as Map? ?? const {}),
     );
-    for (final m in rows('customLevels')) {
-      final r = CustomLevelRow.fromMap(m);
-      s.customLevels[r.id] = r;
-    }
     s.history.addAll(rows('history').map(PlayRecord.fromMap));
     s.tutorial.addAll(
       Map<String, bool>.from(j['tutorial'] as Map? ?? const {}),
@@ -426,7 +385,7 @@ class StoreSnapshot {
 class WriteBatch {
   /// Xóa sạch dữ liệu chơi (tiến độ, bản vẽ, nhiệm vụ, lịch sử, thống kê,
   /// thành tích, vật liệu) TRƯỚC khi áp các thay đổi còn lại. Không đụng tới
-  /// tùy chọn, `meta`, màn tự tạo và trạng thái hướng dẫn.
+  /// tùy chọn, `meta` và trạng thái hướng dẫn.
   bool wipe = false;
 
   /// Giá trị null nghĩa là xóa khóa.
@@ -439,7 +398,6 @@ class WriteBatch {
   final Map<String, AchievementRow> achievements = {};
   final Map<String, QuestRow> quests = {};
   final Map<String, int> materials = {};
-  final Map<int, CustomLevelRow> customLevels = {};
   final List<PlayRecord> history = [];
 
   /// Giá trị null nghĩa là xóa dòng.
@@ -456,7 +414,6 @@ class WriteBatch {
       achievements.isEmpty &&
       quests.isEmpty &&
       materials.isEmpty &&
-      customLevels.isEmpty &&
       history.isEmpty &&
       tutorial.isEmpty;
 
@@ -482,7 +439,6 @@ class WriteBatch {
     achievements.addAll(later.achievements);
     quests.addAll(later.quests);
     materials.addAll(later.materials);
-    customLevels.addAll(later.customLevels);
     history.addAll(later.history);
     tutorial.addAll(later.tutorial);
   }
@@ -554,7 +510,6 @@ void applyBatch(StoreSnapshot d, WriteBatch b, {int? historyLimit}) {
     d.quests[k] = v;
   });
   d.materials.addAll(b.materials);
-  d.customLevels.addAll(b.customLevels);
   for (final h in b.history) {
     ensure(h.levelId);
     d.history.add(h);

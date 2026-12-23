@@ -403,7 +403,7 @@ class SfxService {
     'select', 'select_wood', 'select_steel', 'select_cable', 'page', //
     'popup_open', 'popup_close', 'tick', 'reject', 'snap', 'lever',
     'place_road', 'place_wood', 'place_steel', 'place_cable',
-    'place_hydraulic', 'remove', 'break_wood', 'break_steel', 'break_cable',
+    'remove', 'break_wood', 'break_steel', 'break_cable',
     'debris', 'splash_big', 'splash_small', 'bump', 'impact', 'deck_joint',
     'plank', 'warn', 'creak', 'wood_groan', 'rope_creak', 'groan', 'crack',
     'count', 'go', 'horn', 'whistle', 'hammer', 'star', 'win', 'lose',
@@ -478,15 +478,13 @@ class SfxService {
   final _Limit _thunderLim = _Limit(1, 0);
   final _Limit _gustLim = _Limit(1, 0);
 
-  // Continuous loop players for engine + wheels + hydraulic piston.
+  // Continuous loop players for engine + wheels.
   AudioChannel? _engine;
   String? _currentEngineAsset;
   double _engineVol = -1;
   AudioChannel? _roll;
   String? _currentRollAsset;
   double _rollVol = -1;
-  AudioChannel? _piston;
-  double _pistonVol = -1;
   int _nextWheelUpdate = 0;
   bool _pendingDeckKnock = false;
   bool _syncing = false;
@@ -837,7 +835,7 @@ class SfxService {
   void selectBeam(BridgeMaterial material) {
     final cue = switch (material) {
       BridgeMaterial.road || BridgeMaterial.wood => 'select_wood',
-      BridgeMaterial.steel || BridgeMaterial.hydraulic => 'select_steel',
+      BridgeMaterial.steel => 'select_steel',
       BridgeMaterial.cable => 'select_cable',
     };
     _shot(cue, _ui, 0.9, rateJitter: 0.05);
@@ -858,21 +856,20 @@ class SfxService {
         _shot('place_steel', _build, 0.85);
       case BridgeMaterial.cable:
         _shot('place_cable', _build, 0.8);
-      case BridgeMaterial.hydraulic:
-        _shot('place_hydraulic', _build, 0.85);
+
     }
   }
 
   void remove([BridgeMaterial? material]) {
     final rate = switch (material) {
-      BridgeMaterial.steel || BridgeMaterial.hydraulic => 0.92,
+      BridgeMaterial.steel => 0.92,
       BridgeMaterial.cable => 1.1,
       _ => 1.0,
     };
     _shot('remove', _build, 0.9, rate: rate);
   }
 
-  /// Hydraulic / lever switch (also used for gates and the piston toggle).
+  /// Lever switch.
   void lever() => _shot('lever', _leverLim, 0.9, rateJitter: 0.03);
 
   bool _pendingDebris = false;
@@ -972,7 +969,7 @@ class SfxService {
       return;
     }
     final steely =
-        mat == BridgeMaterial.steel || mat == BridgeMaterial.hydraulic;
+        mat == BridgeMaterial.steel;
     final ropey = mat == BridgeMaterial.cable;
     if (s >= 0.55 && roll < (steely ? 0.7 : 0.4)) {
       _shot('groan', _groanLim, gain * 0.9, rate: rate, rateJitter: 0.06);
@@ -1227,7 +1224,6 @@ class SfxService {
     double start,
     double end,
     double stress,
-    double pistonSpeed,
   ) {
     if (_muted || !_ready || _paused || _released) return;
     if (vehicle != null &&
@@ -1297,7 +1293,6 @@ class SfxService {
         moving,
         onDeck,
         s,
-        pistonSpeed,
       ).whenComplete(() => _syncing = false),
     );
   }
@@ -1319,7 +1314,6 @@ class SfxService {
     bool moving,
     bool onDeck,
     double s,
-    double pistonSpeed,
   ) async {
     try {
       _music?.setVehicle(moving ? 1.0 : (running ? 0.4 : 0.0));
@@ -1385,25 +1379,6 @@ class SfxService {
         _currentRollAsset = null;
       }
 
-      if (pistonSpeed > 0.05 && volume > 0.01) {
-        if (_piston == null) {
-          final p = _factory();
-          _piston = p;
-          await p.configure(loop: true, lowLatency: false);
-          await p.play('sfx/piston.wav');
-          _pistonVol = -1;
-        }
-        final pv = (math.min(1.0, 0.35 + pistonSpeed * 0.9) * volume).clamp(
-          0.0,
-          1.0,
-        );
-        await _setLoopVolume(_piston!, pv, _pistonVol, (v) => _pistonVol = v);
-      } else if (_piston != null) {
-        final p = _piston!;
-        _piston = null;
-        await p.stop();
-        await p.dispose();
-      }
     } catch (_) {}
   }
 
@@ -1420,7 +1395,6 @@ class SfxService {
     _music?.setVehicle(0);
     _engine?.stop();
     _roll?.stop();
-    _piston?.stop();
   }
 
   void pause() {
@@ -1441,11 +1415,10 @@ class SfxService {
     _thunderTimer = null;
     stopLoops();
     _disposePool();
-    final e = _engine, r = _roll, p = _piston;
-    _engine = _roll = _piston = null;
+    final e = _engine, r = _roll;
+    _engine = _roll = null;
     if (e != null) unawaited(e.dispose());
     if (r != null) unawaited(r.dispose());
-    if (p != null) unawaited(p.dispose());
     if (identical(AudioService.sfx, this)) AudioService.sfx = null;
     AudioService._detachIfUnused();
   }
@@ -1549,7 +1522,7 @@ class MusicService {
   static const double _musicBase = 0.55;
   static const double _ambienceBase = 1.0;
 
-  /// Time a layer needs to fade in / out (weather changes, WeatherCycle).
+  /// Time a layer needs to fade in / out (ambient changes).
   static const double ambienceFadeMs = 3500;
   static const double musicFadeMs = 1800;
 

@@ -36,7 +36,6 @@ CC0 không bắt buộc ghi công; vẫn ghi đầy đủ theo thông lệ. Quy 
 | sfx/eng_fire.wav (động cơ xe cứu hoả) | "Fire Truck - Idle 2" (#865753) | Filmscore | https://freesound.org/s/865753/ | CC0 1.0 (Creative Commons 0) | 2026-12-21 | `freesound_865753.txt` |
 | sfx/roll_dirt.wav (bánh xe trên đường đất) | "Tires on Gravel Road 1" (#251661) | OBXJohn | https://freesound.org/s/251661/ | CC0 1.0 (Creative Commons 0) | 2026-12-21 | `freesound_251661.txt` |
 | sfx/roll_deck.wav (bánh xe trên ván (lọc thấp)) | "Tires on Gravel Road 2" (#251662) | OBXJohn | https://freesound.org/s/251662/ | CC0 1.0 (Creative Commons 0) | 2026-12-21 | `freesound_251662.txt` |
-| sfx/piston.wav (pít-tông thuỷ lực (khí nén, lọc dải giữa)) | "Compressed Air Pressure Release Valve Loop (Synthetic)" (#861613) | kkenny101 | https://freesound.org/s/861613/ | CC0 1.0 (Creative Commons 0) | 2026-12-21 | `freesound_861613.txt` |
 
 ## 3. Hiệu ứng một lần — theo từng file trong app
 
@@ -58,7 +57,6 @@ Mỗi cue có nhiều biến thể `_1.._N`; mỗi biến thể trộn 1–3 l�
 | sfx/place_wood_N.ogg (3 biến thể) | build | wood_hit_03.ogg (100 CC0 metal and wood SFX); impactWood_medium_000.ogg (Impact Sounds 1.0); wood_hit_04.ogg (100 CC0 metal and wood SFX); impactWood_medium_001.ogg (Impact Sounds 1.0); wood_hit_08.ogg (100 CC0 metal and wood SFX); impactWood_medium_002.ogg (Impact Sounds 1.0) |
 | sfx/place_steel_N.ogg (3 biến thể) | build | impactMetal_medium_NNN.ogg (Impact Sounds 1.0); metal_hit_04.ogg (100 CC0 metal and wood SFX) |
 | sfx/place_cable_N.ogg (3 biến thể) | build | metal_spring_01.ogg (100 CC0 metal and wood SFX); beltHandle1.ogg (RPG Audio); metal_spring_02.ogg (100 CC0 metal and wood SFX); clothBelt2.ogg (RPG Audio) |
-| sfx/place_hydraulic_N.ogg (2 biến thể) | build | impactMetal_heavy_000.ogg (Impact Sounds 1.0); 513304.mp3 (Freesound #513304); impactMetal_heavy_001.ogg (Impact Sounds 1.0) |
 | sfx/remove_N.ogg (2 biến thể) | build | chop.ogg (RPG Audio); wood_falling_04.ogg (100 CC0 metal and wood SFX); wood_falling_02.ogg (100 CC0 metal and wood SFX) |
 | sfx/deck_joint_N.ogg (3 biến thể) | impact | footstep_wood_NNN.ogg (Impact Sounds 1.0); impactPlank_medium_003.ogg (Impact Sounds 1.0) |
 | sfx/break_wood_N.ogg (4 biến thể) | brk | bfh1_wood_breaking_03.ogg (75 CC0 breaking / falling / hit sfx); wood_cracking_04.ogg (100 CC0 metal and wood SFX); wood_breaking_01.ogg (100 CC0 metal and wood SFX); bfh1_wood_breaking_04.ogg (75 CC0 breaking / falling / hit sfx); wood_breaking_02.ogg (100 CC0 metal and wood SFX); wood_cracking_02.ogg (100 CC0 metal and wood SFX); bfh1_wood_breaking_02.ogg (75 CC0 breaking / falling / hit sfx); wood_cracking_03.ogg (100 CC0 metal and wood SFX); bfh1_wood_falling_02.ogg (75 CC0 breaking / falling / hit sfx) |

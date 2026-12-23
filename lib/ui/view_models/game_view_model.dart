@@ -14,7 +14,7 @@ import '../theme/motion.dart';
 import 'analysis_job.dart';
 import 'tutorial_controller.dart';
 
-enum AppPanel { settings, pause, materials, scenarios, editor, report }
+enum AppPanel { settings, pause, materials, scenarios, report }
 
 enum AppScreen { menu, map, play }
 
@@ -26,10 +26,11 @@ enum HapticKind { place, remove, reject, breakBeam, snap, lift, over }
 const int kUndoDepth = 200;
 
 class LevelEntry {
-  LevelEntry(this.level, {required this.showIntro, required this.resumeDraft});
+  LevelEntry(this.level, {required this.showIntro, required this.resumeDraft, required this.firstVisit});
   final Level level;
   final bool showIntro;
   final bool resumeDraft;
+  final bool firstVisit;
 }
 
 class Outcome {
@@ -168,7 +169,6 @@ class GameViewModel extends ChangeNotifier {
     sfx.volume = store.sfxVolume;
     UiSound.sfx = sfx;
 
-    _customLevels = store.customLevels();
     _buildMode = store.buildMode;
     _muted = store.muted;
     _musicOn = store.music;
@@ -181,11 +181,7 @@ class GameViewModel extends ChangeNotifier {
     music.setVolume(_musicVolume);
     music.setScene(MusicScene.menu);
 
-    final startLevel = levels.firstWhere(
-      (l) => l.id == store.lastLevel,
-      orElse: () => Levels.all.first,
-    );
-    _choose(startLevel);
+    _choose(_resumeLevel());
     store.prepareSuspend = _flushSave;
     pointer.camera.onFinishFramed = _handleFinishFramed;
   }
@@ -245,9 +241,7 @@ class GameViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Level> _customLevels = const [];
-  List<Level> get customLevels => _customLevels;
-  List<Level> get levels => [...Levels.all, ..._customLevels];
+  List<Level> get levels => Levels.all;
 
   Level _base = Levels.all.first;
   Level get base => _base;
@@ -286,8 +280,8 @@ class GameViewModel extends ChangeNotifier {
     sfx.tick();
     setMessage(
       _showAnchorHints
-          ? 'Hiện điểm gợi ý: các neo vàng đặt sẵn, nối vào miễn phí vít.'
-          : 'Ẩn điểm gợi ý. Cứ neo vào mặt đất đá chỗ nào cậu thích.',
+          ? 'Hiện điểm gợi ý: các neo vàng đặt sẵn ở hai bờ.'
+          : 'Ẩn điểm gợi ý.',
     );
   }
 
@@ -395,39 +389,6 @@ class GameViewModel extends ChangeNotifier {
     if (_material == v) return;
     _material = v;
     notifyListeners();
-  }
-
-  bool _autoTruss = false;
-  bool get autoTruss => _autoTruss;
-  set autoTruss(bool v) {
-    if (_autoTruss == v) return;
-    _autoTruss = v;
-    notifyListeners();
-  }
-
-  // ---- Công cụ thông minh ----
-  bool _symmetry = false;
-  bool get symmetry => _symmetry;
-  void toggleSymmetry() {
-    _symmetry = !_symmetry;
-    sfx.tick();
-    setMessage(
-      _symmetry
-          ? 'Bật đối xứng: xây một nửa, nửa kia tự phản chiếu.'
-          : 'Tắt đối xứng.',
-    );
-    if (_symmetry) tutorial.offerTip(ToolTipId.symmetry);
-  }
-
-  bool _snapAssist = true;
-  bool get snapAssist => _snapAssist;
-  void toggleSnapAssist() {
-    _snapAssist = !_snapAssist;
-    sfx.tick();
-    setMessage(
-      _snapAssist ? 'Bật hút điểm thông minh.' : 'Tắt hút điểm: đặt tự do.',
-    );
-    tutorial.offerTip(ToolTipId.snap);
   }
 
   bool _analysis = false;
@@ -699,7 +660,6 @@ class GameViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Level? editing;
 
   Simulation? _sim;
   Simulation? get sim => _sim;
@@ -731,6 +691,9 @@ class GameViewModel extends ChangeNotifier {
     music.clearDuck();
     notifyListeners();
   }
+
+  bool _firstVisit = false;
+  bool get firstVisit => _firstVisit;
 
   LevelEntry? _levelEntry;
   LevelEntry? get levelEntry => _levelEntry;
@@ -818,7 +781,7 @@ class GameViewModel extends ChangeNotifier {
             : null);
 
   Level? get nextLevel {
-    final all = levels;
+    final all = Levels.all;
     final idx = all.indexWhere((l) => l.id == _level.id);
     if (idx < 0 || idx + 1 >= all.length) return null;
     return all[idx + 1];
@@ -829,7 +792,7 @@ class GameViewModel extends ChangeNotifier {
   int _beamSeq = 0;
 
   bool unlocked(Level target) {
-    if (_unlockAll || target.isCustom) return true;
+    if (_unlockAll) return true;
     final all = levels;
     final i = all.indexWhere((l) => l.id == target.id);
     return i <= 0 || store.progress(all[i - 1].id).isCompleted;
@@ -854,6 +817,10 @@ class GameViewModel extends ChangeNotifier {
       target,
       showIntro: showIntro,
       resumeDraft: resumeDraft,
+      firstVisit: !resumeDraft &&
+          !store.progress(target.id).isCompleted &&
+          !tutorialStore.levelDone(target.id) &&
+          !store.tutorialSeen('visit_${target.id}'),
     );
     notifyListeners();
   }
@@ -864,16 +831,14 @@ class GameViewModel extends ChangeNotifier {
     _openStamp++;
     store.lastLevel = entry.level.id;
     screen = AppScreen.play;
-    _intro = entry.showIntro;
-    // Phân cảnh mở đầu: chờ cửa saloon mở rồi lia về khung xây (chỉ khi vào
-    // màn). Thời gian chờ chỉ là dự phòng; cửa mở thì gọi [releaseCameraIntro].
-    final firstVisit =
-        !entry.level.isCustom && !store.progress(entry.level.id).isCompleted;
-    pointer.camera.armIntro(
-      hold:
-          (firstVisit ? Motion.posterHold : const Duration(milliseconds: 900)) +
-          const Duration(milliseconds: 750),
-    );
+    _firstVisit = entry.firstVisit;
+    _intro = entry.showIntro && _firstVisit;
+    if (_firstVisit) {
+      store.setTutorialSeen('visit_${entry.level.id}', true);
+      pointer.camera.armIntro(hold: Motion.posterHold + const Duration(milliseconds: 750));
+    } else {
+      pointer.camera.skipIntro();
+    }
     notifyListeners();
   }
 
@@ -889,10 +854,18 @@ class GameViewModel extends ChangeNotifier {
 
   /// Updates the menu preview after importing or clearing a local profile.
   void refreshLocalProfile() {
-    _choose(levels.firstWhere(
-      (l) => l.id == store.lastLevel,
-      orElse: () => Levels.all.first,
-    ));
+    _choose(_resumeLevel());
+  }
+
+  Level _resumeLevel() {
+    final savedId = store.lastLevel;
+    final saved = levels.where((level) => level.id == savedId).firstOrNull;
+    if (saved != null) return saved;
+    // Lượt chơi cũ trỏ tới màn đã gỡ: về màn chiến dịch xa nhất đã mở.
+    if (savedId > Levels.all.last.id) {
+      return Levels.all.lastWhere(unlocked);
+    }
+    return Levels.all.first;
   }
 
   void goTo(AppScreen target) {
@@ -1009,7 +982,10 @@ class GameViewModel extends ChangeNotifier {
       ...next.anchors.where((a) => a.isSplitJoint).map((a) => a.id),
     };
     if (resumeDraft) {
-      final savedSplits = store.splitJoints(next.id);
+      // Bỏ khớp tách giữa kênh từ thiết kế cầu rút cũ của màn 6.
+      final savedSplits = store.splitJoints(next.id)?.where(
+        (id) => next.id != 6 || id != Lattice.id(2.0, 3.0),
+      );
       _splitIds = savedSplits != null
           ? savedSplits.map(_canonicalJointId).whereType<String>().toSet()
           : defaultSplits;
@@ -1025,8 +1001,9 @@ class GameViewModel extends ChangeNotifier {
         ? _restore(store.progress(next.id).savedBeams)
         : const [];
     final restoreNote = (_remappedTerrain > 0 || _droppedOnRestore > 0)
-        ? 'Cầu cũ có neo đất tự do, tớ đã đổi sang neo cố định gần nhất'
-              '${_droppedOnRestore > 0 ? ' và gỡ $_droppedOnRestore thanh không khớp' : ''}.'
+        ? 'Đã cập nhật cầu cũ.'
+              '${_remappedTerrain > 0 ? ' Đổi $_remappedTerrain neo sang neo cố định.' : ''}'
+              '${_droppedOnRestore > 0 ? ' Gỡ $_droppedOnRestore thanh không còn hợp lệ.' : ''}'
         : null;
     _level = _working(_beams);
     _history.clear();
@@ -1280,10 +1257,7 @@ class GameViewModel extends ChangeNotifier {
     y,
     from: from,
     radius: radius,
-    grid: _snapAssist,
-    angles: _snapAssist,
     ignoreJoints: {...ignore, ...hiddenHintIds},
-    axisX: _symmetry ? EditOps.axis(_level) : null,
   );
 
   /// Nối [from] với [to] (neo/khớp có sẵn hoặc điểm lưới).
@@ -1300,7 +1274,7 @@ class GameViewModel extends ChangeNotifier {
     var cur = _beams;
     var to = snap.anchor;
     if (snap.kind == SnapKind.midpoint && snap.beamId != null) {
-      final split = _splitWithMirror(cur, snap.beamId!, snap.x, snap.y);
+      final split = _splitBeam(cur, snap.beamId!, snap.x, snap.y);
       if (split == null) return false;
       cur = split;
       to = Lattice.joint(_working(cur), snap.x, snap.y);
@@ -1319,43 +1293,15 @@ class GameViewModel extends ChangeNotifier {
       cost: chk.cost,
       material: _material,
     );
-    final placed = <Beam>[beam];
-    var next = [...cur, beam];
-    if (_symmetry) {
-      String? note;
-      final twin = EditOps.mirrorBeam(
-        _working(next),
-        next,
-        beam,
-        _newBeamId,
-        reason: (r) => note = r,
-      );
-      if (twin != null) {
-        next = [...next, twin];
-        placed.add(twin);
-      } else if (note != null) {
-        setMessage(note!);
-      }
-    }
-    if (_autoTruss) {
-      final extra = Rules.autoTriangulate(_working(next), next, beam);
-      next = [...next, ...extra];
-      placed.addAll(extra);
-    }
-    _apply(_design(next));
-    _placed = placed;
+    _apply(_design([...cur, beam]));
+    _placed = [beam];
     _weakBeam = null;
     if (!_material.isRoadSurface) {
       _weakJoints = {..._weakJoints}
         ..remove(from.id)
         ..remove(to.id);
     }
-    _pop(
-      joints: [
-        for (final b in placed) ...[b.fromId, b.toId],
-      ],
-      beams: [for (final b in placed) b.id],
-    );
+    _pop(joints: [beam.fromId, beam.toId], beams: [beam.id]);
     final over = totalCost - _level.budget;
     if (over > 0) {
       setMessage(
@@ -1371,7 +1317,7 @@ class GameViewModel extends ChangeNotifier {
     return true;
   }
 
-  List<Beam>? _splitWithMirror(
+  List<Beam>? _splitBeam(
     List<Beam> cur,
     String beamId,
     double x,
@@ -1383,29 +1329,12 @@ class GameViewModel extends ChangeNotifier {
       _reject(r.reason ?? 'Chia thanh chỗ này không được.');
       return null;
     }
-    var out = r.beams;
-    if (_symmetry) {
-      final src = cur.where((b) => b.id == beamId).firstOrNull;
-      final twin = src == null ? null : EditOps.findMirror(level, cur, src);
-      if (twin != null) {
-        final (lo, hi) = Lattice.span(_level);
-        final r2 = EditOps.splitBeam(
-          _working(out),
-          out,
-          twin.id,
-          lo + hi - x,
-          y,
-          _newBeamId,
-        );
-        if (r2.ok) out = r2.beams;
-      }
-    }
-    return out;
+    return r.beams;
   }
 
-  /// Chia đôi thanh [beamId] tại (x,y) (kéo từ giữa thanh, hoặc nút "Chia đôi").
+  /// Chia đôi thanh [beamId] tại (x,y) (kéo từ giữa thanh).
   bool splitBeamAt(String beamId, double x, double y) {
-    final next = _splitWithMirror(_beams, beamId, x, y);
+    final next = _splitBeam(_beams, beamId, x, y);
     if (next == null) return false;
     final fresh = next.where((b) => !_beams.any((o) => o.id == b.id)).toList();
     _apply(_design(next));
@@ -1424,39 +1353,11 @@ class GameViewModel extends ChangeNotifier {
 
   /// Kết quả xem trước khi dời các khớp (không đổi thiết kế).
   MoveOutcome previewMove(Map<String, (double, double)> targets) =>
-      EditOps.moveJoints(_level, _beams, _withTwinTargets(targets));
-
-  Map<String, (double, double)> _withTwinTargets(
-    Map<String, (double, double)> targets,
-  ) {
-    if (!_symmetry) return targets;
-    final axis = EditOps.axis(_level);
-    final byId = {for (final a in _level.anchors) a.id: a};
-    final out = <String, (double, double)>{};
-    for (final e in targets.entries) {
-      final src = byId[e.key];
-      if (src == null) continue;
-      final twin = EditOps.mirrorAnchor(_level, src);
-      if (twin != null && twin.id == src.id) {
-        out[e.key] = (axis, e.value.$2);
-      } else {
-        out.putIfAbsent(e.key, () => e.value);
-      }
-    }
-    for (final e in targets.entries) {
-      final src = byId[e.key];
-      if (src == null) continue;
-      final twin = EditOps.mirrorAnchor(_level, src);
-      if (twin == null || twin.id == src.id) continue;
-      if (!byId.containsKey(twin.id) || out.containsKey(twin.id)) continue;
-      out[twin.id] = (2 * axis - e.value.$1, e.value.$2);
-    }
-    return out;
-  }
+      EditOps.moveJoints(_level, _beams, targets);
 
   /// Dời các khớp tự do tới vị trí mới; các thanh theo khớp co giãn.
   bool commitMove(Map<String, (double, double)> targets) {
-    final moved = EditOps.moveJoints(_level, _beams, _withTwinTargets(targets));
+    final moved = EditOps.moveJoints(_level, _beams, targets);
     if (moved.idMap.isEmpty) return false;
     final changed = moved.idMap.entries.any((e) => e.key != e.value);
     if (!changed) return false;
@@ -1528,15 +1429,9 @@ class GameViewModel extends ChangeNotifier {
     sfx.tick();
   }
 
-  Set<String> _withTwins(Set<String> ids) {
-    if (!_symmetry) return ids;
-    return EditOps.withMirrorTwins(_level, _beams, ids);
-  }
-
-  /// Xoá nhiều thanh trong một bước hoàn tác (có xoá luôn thanh đối xứng nếu bật).
+  /// Xoá nhiều thanh trong một bước hoàn tác.
   int removeBeams(Set<String> ids) {
-    final all = _withTwins(ids);
-    final keep = _beams.where((b) => !all.contains(b.id)).toList();
+    final keep = _beams.where((b) => !ids.contains(b.id)).toList();
     final n = _beams.length - keep.length;
     if (n == 0) return 0;
     _apply(_design(keep));
@@ -1620,7 +1515,7 @@ class GameViewModel extends ChangeNotifier {
 
   /// Đổi vật liệu cả nhóm đang chọn (kiểm lại luật từng thanh).
   bool setSelectionMaterial(BridgeMaterial m) {
-    final ids = _withTwins(selectionBeamIds);
+    final ids = selectionBeamIds;
     if (ids.isEmpty) {
       _reject('Chọn vài thanh trước đã cậu thợ.');
       return false;
@@ -1769,36 +1664,6 @@ class GameViewModel extends ChangeNotifier {
     sfx.remove();
   }
 
-  void toggleSplit(Anchor anchor) {
-    if (anchor.isGround || anchor.isStart || anchor.isEnd) {
-      _reject('Chỉ tách được khớp tự do thôi nghen.');
-      return;
-    }
-    _apply(
-      Design(
-        _beams,
-        _level.anchors
-            .map(
-              (a) => a.id == anchor.id
-                  ? a.copyWith(isSplitJoint: !a.isSplitJoint)
-                  : a,
-            )
-            .toList(),
-      ),
-    );
-    sfx.tick();
-  }
-
-  void mirror() {
-    final extra = Rules.mirror(_level, _beams);
-    if (extra.isEmpty) {
-      _reject('Chưa có thanh nào để lật hết.');
-      return;
-    }
-    _apply(_design([..._beams, ...extra]));
-    sfx.place(extra.first.material);
-  }
-
   void undo() {
     final previous = _history.undo(_snapshotNow());
     if (previous == null) return;
@@ -1898,7 +1763,6 @@ class GameViewModel extends ChangeNotifier {
   // ---- Simulation Loop ----
   double _deckStart = 0.0;
   double _deckEnd = 0.0;
-  bool _hydraulicRun = false;
   bool _boatHorned = false;
   Timer? _countdownTimer;
 
@@ -1949,6 +1813,16 @@ class GameViewModel extends ChangeNotifier {
   /// Kết quả nút "Kiểm tra" (chưa chạy xe) cho tới khi người chơi sửa cầu.
   TestResult? get checkResult => _checkResult;
 
+  void toggleBridgeCheck() {
+    if (_checkResult == null) {
+      checkBridge();
+      return;
+    }
+    _checkResult = null;
+    _validatedRoute = const {};
+    setMessage('');
+  }
+
   /// Kiểm tra tĩnh: có đường liên tục nối hai đầu trong ngân sách không? Nếu
   /// đạt, đường hợp lệ được tô sáng (cả trên bản vẽ lẫn cảnh) và giữ cho tới
   /// khi sửa cầu; nếu không, điện tín nêu rõ điều kiện chưa đạt và đầu mút cụt
@@ -1992,7 +1866,6 @@ class GameViewModel extends ChangeNotifier {
         .firstWhere((a) => a.id == _level.startAnchorId)
         .x;
     _deckEnd = _level.anchors.firstWhere((a) => a.id == _level.endAnchorId).x;
-    _hydraulicRun = _beams.any((b) => b.material == BridgeMaterial.hydraulic);
     _boatHorned = false;
     _paused = false;
     _scrubFrame = null;
@@ -2018,26 +1891,6 @@ class GameViewModel extends ChangeNotifier {
       }
     });
     notifyListeners();
-  }
-
-  double _pistonSpeed(SimFrame? prev, SimFrame next) {
-    if (!_hydraulicRun || prev == null) return 0.0;
-    final dt = next.time - prev.time;
-    final a = prev.beams;
-    final b = next.beams;
-    if (dt <= 1e-6 || a.length != b.length) return 0.0;
-    var sum = 0.0;
-    for (var i = 0; i < b.length; i++) {
-      final nb = b[i];
-      if (nb.material != BridgeMaterial.hydraulic || nb.isBroken) continue;
-      final pb = a[i];
-      if (pb.id != nb.id) continue;
-      sum +=
-          (hypot2d(nb.x2 - nb.x1, nb.y2 - nb.y1) -
-                  hypot2d(pb.x2 - pb.x1, pb.y2 - pb.y1))
-              .abs();
-    }
-    return sum / dt;
   }
 
   /// Hoành độ đầu / cuối mặt cầu của lượt chạy hiện tại (đơn vị ô).
@@ -2114,7 +1967,6 @@ class GameViewModel extends ChangeNotifier {
       _deckStart,
       _deckEnd,
       next.maxStressRatio,
-      _pistonSpeed(previous, next),
     );
     if (run.reachedEnd || run.failed) {
       _finish(run);
@@ -2199,21 +2051,6 @@ class GameViewModel extends ChangeNotifier {
     leaveTest();
     _message = '';
     notifyListeners();
-  }
-
-  /// Lưu màn tự tạo rồi vào chơi. Lớp lưu trữ kiểm lại dữ liệu; nếu bị từ chối
-  /// thì giữ nguyên trình chỉnh, hiện lý do và trả về các lỗi.
-  List<InputIssue> saveCustom(Level value) {
-    try {
-      store.saveCustomLevel(value);
-    } on InputRejected catch (e) {
-      sfx.error();
-      return e.issues;
-    }
-    _customLevels = store.customLevels();
-    panel = null;
-    play(value, showIntro: false);
-    return const [];
   }
 
   @override

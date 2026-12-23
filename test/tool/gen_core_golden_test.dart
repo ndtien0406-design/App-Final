@@ -18,8 +18,16 @@ void main() {
     }
     final out = <String, Object?>{};
     final sw = Stopwatch()..start();
-    for (final level in Levels.all) {
-      out['level${level.id}'] = captureLevel(level);
+    // core_equivalence_test đo ở chế độ neo tự do BẬT (xem setUpAll của nó), nên
+    // golden phải ghi ở cùng chế độ; mặc định của game là TẮT.
+    final oldFree = Terrain.freeAnchoring;
+    Terrain.freeAnchoring = true;
+    try {
+      for (final level in Levels.all) {
+        out['level${level.id}'] = captureLevel(level);
+      }
+    } finally {
+      Terrain.freeAnchoring = oldFree;
     }
     File('test/golden/core_baseline.json').writeAsStringSync(
       const JsonEncoder.withIndent(' ').convert(out),

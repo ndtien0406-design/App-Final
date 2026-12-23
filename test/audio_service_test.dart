@@ -208,7 +208,6 @@ void main() {
         'sfx/eng_fire.wav',
         'sfx/roll_deck.wav',
         'sfx/roll_dirt.wav',
-        'sfx/piston.wav',
       ]) {
         expect(File('assets/$a').existsSync(), isTrue, reason: a);
       }
@@ -575,7 +574,7 @@ void main() {
 
     test('wheels create loops and stopLoops/pause stop them', () async {
       await boot(initMusic: false);
-      sfx.wheels(vehicle(2.0), 1.9, 0.016, 0, 10, 0.2, 0);
+      sfx.wheels(vehicle(2.0), 1.9, 0.016, 0, 10, 0.2);
       await settle();
       expect(fake.byAsset('sfx/eng_sports.wav'), isNotNull);
       expect(fake.byAsset('sfx/roll_deck.wav'), isNotNull);
@@ -591,7 +590,7 @@ void main() {
       var x = 1.0;
       for (var i = 0; i < 200; i++) {
         fake.now += 50;
-        sfx.wheels(vehicle(x + 0.05), x, 0.05, 0, 100, 0.95, 0);
+        sfx.wheels(vehicle(x + 0.05), x, 0.05, 0, 100, 0.95);
         x += 0.05;
       }
       await settle();
@@ -603,7 +602,7 @@ void main() {
 
     test('release disposes loops and pool', () async {
       await boot(initMusic: false);
-      sfx.wheels(vehicle(2.0), 1.9, 0.016, 0, 10, 0.2, 0.5);
+      sfx.wheels(vehicle(2.0), 1.9, 0.016, 0, 10, 0.2);
       await settle();
       sfx.release();
       await settle();
@@ -1053,7 +1052,7 @@ void main() {
       expect(calm, greaterThan(0.2));
       for (var i = 0; i < 40; i++) {
         fake.now += 100;
-        sfx.wheels(vehicle(2.0 + i * 0.1), 1.9 + i * 0.1, 0.016, 0, 40, 0.2, 0);
+        sfx.wheels(vehicle(2.0 + i * 0.1), 1.9 + i * 0.1, 0.016, 0, 40, 0.2);
         music.step(100);
         await settle();
       }
@@ -1077,7 +1076,7 @@ void main() {
       for (var i = 0; i < 60; i++) {
         fake.now += 100;
         sfx.setStrain(0.8, material: BridgeMaterial.wood);
-        sfx.wheels(vehicle(2.0 + i * 0.1), 1.9 + i * 0.1, 0.016, 0, 40, 0.9, 0);
+        sfx.wheels(vehicle(2.0 + i * 0.1), 1.9 + i * 0.1, 0.016, 0, 40, 0.9);
         music.step(100);
         await settle();
       }

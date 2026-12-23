@@ -195,8 +195,6 @@ void main() {
           );
         }
       }
-      expect(kinds[11], VehicleModelKind.locomotive);
-      expect(kinds[12], VehicleModelKind.medicineTruck);
       expect(kinds[3], VehicleModelKind.hauler);
       expect(kinds[4], VehicleModelKind.fireEngine);
       expect(kinds[5], VehicleModelKind.roadster);
@@ -647,7 +645,7 @@ void main() {
       for (final t in VehicleType.values) {
         renderMotorVehicle(renderer, cam, t, 0, 0, 0.1, 1.0);
       }
-      final level = Levels.all.firstWhere((l) => l.id == 11);
+      final level = Levels.all.last;
       renderMotorVehicle(
         renderer,
         cam,

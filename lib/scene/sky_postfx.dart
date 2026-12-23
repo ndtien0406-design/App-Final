@@ -201,8 +201,8 @@ class SkyPainter {
       0xFF6A4A44,
       0.35 + 0.1 * rig.sun.intensity,
     );
-    final cold = biome == 'alpine' || biome == 'stormport';
-    final hot = biome == 'sunset' || biome == 'railway';
+    final cold = biome == 'alpine';
+    final hot = biome == 'sunset';
     if (cold) {
       // Jagged range (snow-capped in the alpine biome) + a row of pines.
       final snow = biome == 'alpine';

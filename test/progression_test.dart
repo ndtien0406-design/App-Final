@@ -94,12 +94,12 @@ void main() {
     test('tiến độ tới cấp kế', () async {
       final (store, svc) = await _open();
       _finishLevel(store, 1, 3);
-      _finishLevel(store, 2, 2); // 5 sao: Thợ cầu, kế là Quản đốc (9 sao)
+      _finishLevel(store, 2, 2); // 5 sao: Thợ cầu, kế là Quản đốc (8 sao)
       final p = svc.rankProgress;
       expect(p.rank.name, 'Thợ cầu');
       expect(p.next!.name, 'Quản đốc');
-      expect(p.starsToNext, 4);
-      expect(p.fraction, closeTo((5 - 3) / (9 - 3), 1e-9));
+      expect(p.starsToNext, 3);
+      expect(p.fraction, closeTo((5 - 3) / (8 - 3), 1e-9));
     });
 
     test('lên cấp thì có giấy thăng cấp cho tới khi xác nhận', () async {
@@ -158,17 +158,6 @@ void main() {
       },
     );
 
-    test('lưu màn tự tạo được đếm một lần cho mỗi màn mới', () async {
-      final (store, _) = await _open();
-      final custom = l1.copyWith(
-        id: 101,
-        isCustom: true,
-        name: 'Cầu của tôi',
-      );
-      store.saveCustomLevel(custom);
-      store.saveCustomLevel(custom);
-      expect(store.stats.customLevelsMade, 1);
-    });
   });
 
   group('tương thích dữ liệu cũ', () {
@@ -296,14 +285,9 @@ void main() {
       expect(svc.recordRun(_run(l1)).map((d) => d.id), contains('symmetric'));
     });
 
-    test('Bão tố chỉ mở ở màn có bão', () async {
-      final storm = Levels.all.firstWhere((l) => l.weather == 'storm');
+    test('huy hiệu thời tiết cũ không còn trong sổ thành tích', () async {
       final (_, svc) = await _open();
-      expect(
-        svc.recordRun(_run(l1)).map((d) => d.id),
-        isNot(contains('storm')),
-      );
-      expect(svc.recordRun(_run(storm)).map((d) => d.id), contains('storm'));
+      expect(svc.defs.map((d) => d.id), isNot(anyOf(contains('storm'), contains('rain'))));
     });
 
     test('Phát đầu trúng đích và Không bỏ cuộc', () async {

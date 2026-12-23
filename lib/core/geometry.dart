@@ -149,7 +149,6 @@ class Geometry {
   static bool _blocksBoat(Anchor a, Anchor b, Level level) {
     final boat = level.boatChallenge;
     if (boat == null || !boat.enabled) return false;
-    if (level.allowedMaterials.contains(BridgeMaterial.hydraulic)) return false;
     if (boat.x < math.min(a.x, b.x) - 0.08 ||
         boat.x > math.max(a.x, b.x) + 0.08) {
       return false;
@@ -306,7 +305,6 @@ class Geometry {
         length: check.length,
         cost: check.cost,
         material: src.material,
-        hydraulicTargetStrain: src.hydraulicTargetStrain,
       );
       generated.add(beam);
       working.add(beam);

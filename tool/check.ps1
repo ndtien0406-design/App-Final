@@ -256,7 +256,8 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 if ($Analyze) { Invoke-Analyze }
 
 if ($All) {
-  Invoke-Mode 'all' '' @()
+  # Loại tầng `device` (cần điện thoại); integration_test/ cũng không nằm trong test/.
+  Invoke-Mode 'all' '!device' @()
 } else {
   $sel = @()
   if ($Fast) { $sel += '(fast && !widget && !preview && !slow)' }

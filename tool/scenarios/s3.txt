@@ -1,1 +1,1 @@
-L1-run | screen=run level=1 q=medium hour=morning wx=day warm=3 meas=6
+L1-run | screen=run level=1 q=medium warm=3 meas=6

@@ -308,15 +308,8 @@ class Solver {
   void _tick() {
     _ticks++;
     final t = elapsed;
-    var phi = 0.0;
-    if (_structure.hasHydraulics) {
-      phi = (_level.boatChallenge?.enabled == true)
-          ? (t < 2.0 ? math.sin(math.pi * t / 2.0) : 0.0)
-          : 0.5 * (1 - math.cos(2 * math.pi * 0.4 * t));
-      _structure.actuate(phi);
-    }
     final ramp = math.min(1.0, t / 0.8);
-    _structure.accumulate(kGravity * ramp * ramp * (3 - 2 * ramp), phi < 0.05);
+    _structure.accumulate(kGravity * ramp * ramp * (3 - 2 * ramp));
 
     for (final v in _vehicles) {
       if (!v.active && t >= v.delay) {

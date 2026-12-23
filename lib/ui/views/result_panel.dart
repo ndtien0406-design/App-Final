@@ -3,7 +3,6 @@
 //   250 – 950    dấu THÀNH CÔNG / THẤT BẠI đóng xuống, nảy và rung nhẹ (resultStamp)
 //   600 – …      ba ngôi sao huy hiệu lần lượt (starReveal, cách nhau 250 ms)
 //   1100 – 2000  tiền thưởng đếm tăng dần
-//   1400 – …     mục tiêu phụ tích lần lượt
 //   sau cùng     các nút hiện ra (Màn tiếp theo ở cuối)
 // Tổng ≲ 2,5 s (chưa tính hệ số Motion.slowdown). Chạm vào bảng: hiện ngay.
 import 'dart:math' as math;
@@ -17,21 +16,18 @@ import 'menu_screens.dart';
 
 /// Mốc thời gian (mili giây ảo, trước khi nhân [Motion.slowdown]).
 class ResultTimeline {
-  const ResultTimeline({required this.passed, required this.quests});
-  final bool passed;
-  final int quests;
+  const ResultTimeline();
 
   static const double stampAt = 250;
   static const double starAt = 600;
   static const double starGap = 250;
   static const double bonusAt = 1100;
   static const double bonusDur = 900;
-  static const double questGap = 160;
   static const double actionsDur = 300;
 
-  double get questAt => passed ? 1400 : 1000;
-  double get actionsAt => math.max(1300.0, questAt + quests * questGap + 200.0);
-  double get total => actionsAt + actionsDur;
+  static const double successActionsAt = 1300;
+  static const double retryActionsAt = 275;
+  double get total => bonusAt + bonusDur;
 }
 
 class ResultPanel extends StatefulWidget {
@@ -45,10 +41,7 @@ class ResultPanel extends StatefulWidget {
 
 class ResultPanelState extends State<ResultPanel>
     with TickerProviderStateMixin {
-  late final ResultTimeline _tl = ResultTimeline(
-    passed: widget.outcome.passed,
-    quests: widget.outcome.quests.length,
-  );
+  final _tl = const ResultTimeline();
   late final AnimationController _enter = AnimationController(
     vsync: this,
     duration: Motion.scaled(Motion.panel),
@@ -228,8 +221,6 @@ class ResultPanelState extends State<ResultPanel>
     final game = widget.game;
     final outcome = widget.outcome;
     final next = game.nextLevel;
-    final revealed =
-        outcome.passed || game.store.progress(game.level.id).isCompleted;
     final highlight = outcome.passed ? kGo : kDanger;
 
     Widget panelBody() => GestureDetector(
@@ -274,24 +265,7 @@ class ResultPanelState extends State<ResultPanel>
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.all(2),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          flex: 91,
-                          child: _scoreCard(outcome, highlight),
-                        ),
-                        if (outcome.quests.isNotEmpty) ...[
-                          const SizedBox(width: 12),
-                          Expanded(
-                            flex: 134,
-                            child: _questCard(outcome, revealed),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                  child: _scoreCard(outcome, highlight),
                 ),
                 const SizedBox(height: 8),
                 _actions(outcome, next),
@@ -455,102 +429,12 @@ class ResultPanelState extends State<ResultPanel>
     );
   }
 
-  Widget _questCard(Outcome outcome, bool revealed) {
-    final tl = _tl;
-    return Container(
-      decoration: BoxDecoration(
-        color: kRaised,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: kRule),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Eyebrow(
-            'Mục tiêu phụ · ${outcome.quests.where((q) => q.done).length}/${outcome.quests.length}',
-          ),
-          const SizedBox(height: 2),
-          for (var qi = 0; qi < outcome.quests.length; qi++)
-            Builder(
-              builder: (context) {
-                final res = outcome.quests[qi];
-                final p = _seg(tl.questAt + qi * ResultTimeline.questGap, 260);
-                final ticked = res.done && p >= 0.5;
-                final visible = revealed || res.done;
-                final detail = switch (res.measured) {
-                  null => null,
-                  final amount => switch (res.quest.type) {
-                    QuestType.finishWithin => '${amount.toStringAsFixed(1)} s',
-                    QuestType.buildHeight => '${amount.toStringAsFixed(1)} ô',
-                    QuestType.peakStressAtMost ||
-                    QuestType.collapseAtLeast => '${(amount * 100).round()}%',
-                    QuestType.onlyMaterials => null,
-                  },
-                };
-                return Opacity(
-                  opacity: 0.35 + 0.65 * p,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 28),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(
-                        children: [
-                          Transform.scale(
-                            scale: ticked && p < 1.0
-                                ? 1.0 + 0.4 * math.sin(p * math.pi)
-                                : 1.0,
-                            child: WesternIcon(
-                              icon: ticked
-                                  ? WesternIconId.checkBox
-                                  : WesternIconId.checkBoxOutlineBlank,
-                              label: res.done ? 'Đã đạt' : 'Chưa đạt',
-                              size: 18,
-                              tint: ticked ? kGo : kMute,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          WesternIcon(
-                            icon: visible
-                                ? questIcon(res.quest.type)
-                                : WesternIconId.lock,
-                            size: 15,
-                            tint: res.done ? kGo : kMute,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: WesternLabel(
-                              visible
-                                  ? compactQuest(res.quest)
-                                  : 'Mở khi qua màn',
-                              color: kInk,
-                              size: 12,
-                            ),
-                          ),
-                          if (visible && detail != null) ...[
-                            const SizedBox(width: 6),
-                            WesternLabel(
-                              detail,
-                              color: kMute,
-                              size: 12,
-                              bold: true,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _actions(Outcome outcome, Level? next) {
     final game = widget.game;
-    final p = _seg(_tl.actionsAt, ResultTimeline.actionsDur);
+    final start = outcome.passed
+        ? ResultTimeline.successActionsAt
+        : ResultTimeline.retryActionsAt;
+    final p = _seg(start, ResultTimeline.actionsDur);
     return Opacity(
       opacity: Curves.easeOut.transform(p),
       child: Transform.translate(

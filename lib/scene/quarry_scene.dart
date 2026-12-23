@@ -231,7 +231,6 @@ class SceneCacheEntry {
   late final List<GlowPoint> glows = [
     ..._collectGlows(props.townLit),
     ..._collectGlows(props.lit),
-    ..._collectGlows(scenery.lit),
   ];
 }
 
@@ -249,7 +248,7 @@ class GlowPoint {
   final double x, y, z, radius, strength;
   final bool fire;
 
-  /// 0 warm lamp, 1 red, 2 green, 3 cold white, 4 amber (see [SceneryGlow]).
+  /// 0 warm lamp, 1 red, 2 green, 3 cold white, 4 amber.
   final int tint;
 }
 
@@ -362,6 +361,7 @@ class QuarrySceneWidget extends StatefulWidget {
     this.liveRun = false,
     this.routeBeamIds = const {},
     this.weather = WeatherKind.day,
+    this.daylightOnly = false,
     this.buildCamera,
   });
 
@@ -381,6 +381,9 @@ class QuarrySceneWidget extends StatefulWidget {
   final bool liveRun;
   final Set<String> routeBeamIds;
   final WeatherKind weather;
+
+  /// Keeps gameplay in clear daylight, independent of preview overrides.
+  final bool daylightOnly;
 
   /// Zoom / pan of the flat build view (optional).
   final BuildCameraController? buildCamera;
@@ -440,6 +443,7 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
   /// The weather the scene shows: the level's hint at first, the shared
   /// cycle's value once it changed (a test pin always wins).
   WeatherKind _resolveWeather(bool cycleMoved) {
+    if (widget.daylightOnly) return WeatherKind.day;
     final hint = _hintOf(widget.level);
     if (hint == null || _pinnedWeather.isNotEmpty) return widget.weather;
     if (cycleMoved && hint != WeatherKind.storm) return widget.weather;
@@ -448,6 +452,9 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
 
   /// Hour of day (0..24) the scene is lit for.
   double _hourOfDay(double clock) {
+    if (widget.daylightOnly) {
+      return (widget.level.timeOfDay ?? 12.0).clamp(7.0, 16.0);
+    }
     const forced = int.fromEnvironment('XC_HOUR', defaultValue: -1) / 10.0;
     if (forced >= 0) return forced;
     final mode = DayTimeSettings.current.value;
@@ -488,16 +495,20 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
     final u = (age / WeatherLight.transitionSeconds).clamp(0.0, 1.0);
     final uq = (u * 40).round() / 40.0;
     final tod = (_hourOfDay(clock) * 25).round() / 25.0;
-    final key = Object.hash(tod, _wx, _previousWeather, uq, widget.level.biome);
+    final biome = widget.level.biome;
+    final key = Object.hash(tod, _wx, _previousWeather, uq, biome, widget.daylightOnly);
     final cached = _rig;
     if (cached != null && key == _rigKey) return cached;
-    final sky = SceneStyle.sky(widget.level.sceneBiome);
+    final sky = widget.daylightOnly
+        ? SceneStyle.clearDaySky(biome)
+        : SceneStyle.sky(biome);
     LightRig at(WeatherKind k) => LightRig.at(
       timeOfDay: tod,
       weather: k,
       biomeSky: sky,
       sunAzimuthOffsetDeg: _kSunAzimuth,
       clockDriven: true,
+      clearDaylight: widget.daylightOnly,
     );
     final to = at(_wx);
     final rig = (uq >= 1 || _previousWeather == _wx)
@@ -516,7 +527,6 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
   double _audioAt = -10;
   int _audioKey = 0;
   bool _wasFlashing = false;
-  bool _wasWhistle = false;
 
   /// Feeds the audio service from the scene: ambience (biome, hour, weather,
   /// wind, campfire nearness) when a quantised value changes, and thunder on
@@ -535,9 +545,6 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
       );
     }
     _wasFlashing = flashing;
-    final whistle = entry.scenery.whistleDue(clock);
-    if (whistle && !_wasWhistle) AudioService.sfx?.whistle(kind: 1);
-    _wasWhistle = whistle;
     if (clock >= _audioAt && clock - _audioAt < 0.3) return;
     _audioAt = clock;
     var fire = 0.0;
@@ -557,7 +564,6 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
     }
     final tod = _hourOfDay(clock);
     final wind = weather.wind;
-    final water = widget.level.id == 12 ? 0.95 : null;
     final key = Object.hash(
       (tod * 4).round(),
       (wind * 20).round(),
@@ -572,7 +578,6 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
       timeOfDay: tod,
       weather: _wx,
       wind: wind,
-      water: water,
       fire: fire,
     );
   }
@@ -723,9 +728,6 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
     _ambient.configure(entry.grid);
     // Animated flames sit on the 3D campfire mesh; no mesh => no fire.
     _ambient.clearProps();
-    for (final f in entry.scenery.flagTops) {
-      _ambient.addFlag(f.x, f.y, f.z);
-    }
     final fires = entry.props.campfires;
     _ambient.campfireOn = fires.isNotEmpty;
     if (fires.isNotEmpty) {
@@ -738,7 +740,7 @@ class _QuarrySceneWidgetState extends State<QuarrySceneWidget>
   }
 
   void _onDayTimeChanged() {
-    _sceneDirty = true;
+    if (!widget.daylightOnly) _sceneDirty = true;
   }
 
   void _applyQualityFlags() {
@@ -1399,7 +1401,7 @@ class _QuarryPainter extends CustomPainter {
     pmark('cam');
     final t = entry.terrain;
     final p = entry.props;
-    final look = SceneStyle.look(w.level.sceneBiome);
+    final look = SceneStyle.look(w.level.biome);
     final cam = state._camera;
     final r = state._renderer;
     final clock = state._clock;
@@ -1411,7 +1413,7 @@ class _QuarryPainter extends CustomPainter {
         ? 0.0
         : WeatherEffects.lightning(
                 clock,
-                period: w.level.id == 12 ? 8.0 : 19.0,
+                period: 19.0,
               ) *
               weather.storm;
     final weatherClock = state._reduceWeatherMotion ? 0.0 : clock;
@@ -1421,7 +1423,7 @@ class _QuarryPainter extends CustomPainter {
         ? 0.0
         : (clock - state._ambientClock).clamp(0.0, 0.1);
     state._ambientClock = clock;
-    ambient.lightningPeriod = w.level.id == 12 ? 8.0 : 19.0;
+    ambient.lightningPeriod = 19.0;
     ambient.updateRig(ambientDt, rig, weather.wind, q);
     final lightning = state._reduceWeatherMotion
         ? 0.0
@@ -1496,7 +1498,7 @@ class _QuarryPainter extends CustomPainter {
       q,
       time: weatherClock,
       cameraYaw: skyYaw,
-      biome: w.level.sceneBiome,
+      biome: w.level.biome,
       horizon: skyHorizon,
       cloudCamera: cloudCam,
       wind: weather.wind,
@@ -2071,17 +2073,6 @@ class _QuarryPainter extends CustomPainter {
     }
 
     pmark('sidewater');
-    entry.scenery.paintBeam(
-      canvas,
-      size,
-      (p) => _screenOf(cam, size, p.x, p.y, p.z)?.o,
-      clock,
-      lamp,
-      flat
-          ? view.basePixelsPerUnit * view.zoom
-          : size.height * 0.5 / math.max(0.5, cam.halfH),
-      weather,
-    );
     if (lamp > 0.08) _paintGlows(canvas, size, cam, lamp, clock);
     _paintHeadlights(canvas, size, cam, rig, lamp);
     pmark('beam+glow+head');
@@ -2289,13 +2280,7 @@ class _QuarryPainter extends CustomPainter {
     for (final gp in entry.glows) {
       halo(gp.x, gp.y, gp.z, gp.radius, 1.0, gp.fire, gp.tint);
     }
-    final sc = entry.scenery;
-    for (final gp in sc.staticGlows) {
-      halo(gp.x, gp.y, gp.z, gp.radius, gp.strength, false, gp.tint);
-    }
-    for (final gp in sc.dynamicGlows(clock, st._rigLight)) {
-      halo(gp.x, gp.y, gp.z, gp.radius, gp.strength, false, gp.tint);
-    }
+
   }
 
   void _renderMarkBeam(
@@ -2441,7 +2426,7 @@ class _QuarryPainter extends CustomPainter {
       final warning =
           marks.warningJoints.contains(anchor.id) ||
           (ghost?.valid == false && anchor.id == ghost?.to?.id);
-      // Hình thoi chỉ còn cho khớp tách (thủy lực) và neo đang được gợi ý;
+      // Hình thoi chỉ còn cho khớp tách trong bản lưu cũ và neo đang được gợi ý;
       // đầu/cuối mặt đường là đinh tán tròn nhỏ.
       final diamond =
           anchor.isSplitJoint ||

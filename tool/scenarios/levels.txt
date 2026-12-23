@@ -1,28 +1,20 @@
 menu-veryLow | screen=menu q=veryLow
-L1-build2d-veryLow | screen=build level=1 hour=auto wx=day view=flat q=veryLow
-L1-run-veryLow | screen=run level=1 hour=auto wx=day view=flat warm=3 meas=7 q=veryLow
-L5-run-veryLow | screen=run level=5 hour=auto wx=day view=flat warm=3 meas=7 q=veryLow
-L5-rain-build-veryLow | screen=build level=5 hour=auto wx=rain view=flat q=veryLow
-L11-run-veryLow | screen=run level=11 hour=sunset wx=day view=flat warm=3 meas=7 q=veryLow
-L12-run-storm-veryLow | screen=run level=12 hour=night wx=storm view=flat warm=3 meas=7 q=veryLow
+L1-build2d-veryLow | screen=build level=1 view=flat q=veryLow
+L1-run-veryLow | screen=run level=1 view=flat warm=3 meas=7 q=veryLow
+L5-run-veryLow | screen=run level=5 view=flat warm=3 meas=7 q=veryLow
+L10-run-veryLow | screen=run level=10 view=flat warm=3 meas=7 q=veryLow
 menu-low | screen=menu q=low
-L1-build2d-low | screen=build level=1 hour=auto wx=day view=flat q=low
-L1-run-low | screen=run level=1 hour=auto wx=day view=flat warm=3 meas=7 q=low
-L5-run-low | screen=run level=5 hour=auto wx=day view=flat warm=3 meas=7 q=low
-L5-rain-build-low | screen=build level=5 hour=auto wx=rain view=flat q=low
-L11-run-low | screen=run level=11 hour=sunset wx=day view=flat warm=3 meas=7 q=low
-L12-run-storm-low | screen=run level=12 hour=night wx=storm view=flat warm=3 meas=7 q=low
+L1-build2d-low | screen=build level=1 view=flat q=low
+L1-run-low | screen=run level=1 view=flat warm=3 meas=7 q=low
+L5-run-low | screen=run level=5 view=flat warm=3 meas=7 q=low
+L10-run-low | screen=run level=10 view=flat warm=3 meas=7 q=low
 menu-medium | screen=menu q=medium
-L1-build2d-medium | screen=build level=1 hour=auto wx=day view=flat q=medium
-L1-run-medium | screen=run level=1 hour=auto wx=day view=flat warm=3 meas=7 q=medium
-L5-run-medium | screen=run level=5 hour=auto wx=day view=flat warm=3 meas=7 q=medium
-L5-rain-build-medium | screen=build level=5 hour=auto wx=rain view=flat q=medium
-L11-run-medium | screen=run level=11 hour=sunset wx=day view=flat warm=3 meas=7 q=medium
-L12-run-storm-medium | screen=run level=12 hour=night wx=storm view=flat warm=3 meas=7 q=medium
+L1-build2d-medium | screen=build level=1 view=flat q=medium
+L1-run-medium | screen=run level=1 view=flat warm=3 meas=7 q=medium
+L5-run-medium | screen=run level=5 view=flat warm=3 meas=7 q=medium
+L10-run-medium | screen=run level=10 view=flat warm=3 meas=7 q=medium
 menu-high | screen=menu q=high
-L1-build2d-high | screen=build level=1 hour=auto wx=day view=flat q=high
-L1-run-high | screen=run level=1 hour=auto wx=day view=flat warm=3 meas=7 q=high
-L5-run-high | screen=run level=5 hour=auto wx=day view=flat warm=3 meas=7 q=high
-L5-rain-build-high | screen=build level=5 hour=auto wx=rain view=flat q=high
-L11-run-high | screen=run level=11 hour=sunset wx=day view=flat warm=3 meas=7 q=high
-L12-run-storm-high | screen=run level=12 hour=night wx=storm view=flat warm=3 meas=7 q=high
+L1-build2d-high | screen=build level=1 view=flat q=high
+L1-run-high | screen=run level=1 view=flat warm=3 meas=7 q=high
+L5-run-high | screen=run level=5 view=flat warm=3 meas=7 q=high
+L10-run-high | screen=run level=10 view=flat warm=3 meas=7 q=high

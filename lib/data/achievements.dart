@@ -180,7 +180,6 @@ class ProgressSnapshot {
       }
     }
     usedMaterials = store.usedMaterials;
-    customLevels = store.customLevels().length;
   }
 
   final Store store;
@@ -198,7 +197,6 @@ class ProgressSnapshot {
   int levelsWithRuns = 0;
   int collapseQuests = 0;
   int heightQuests = 0;
-  int customLevels = 0;
   late final Set<BridgeMaterial> usedMaterials;
 
   int get maxStars => levels.length * 3;
@@ -461,29 +459,6 @@ List<AchievementDef> buildAchievements(int levelCount) {
       },
     ),
     AchievementDef(
-      id: 'storm',
-      name: 'Bão tố',
-      description: 'Sấm rền, mưa quất, xe vẫn qua.',
-      condition: 'Qua một màn có bão.',
-      icon: 'vibration',
-      group: AchievementGroup.craft,
-      tier: AchievementTier.gold,
-      measure: (s) => _flag(s.passedRun?.level.weather == 'storm'),
-    ),
-    AchievementDef(
-      id: 'rain',
-      name: 'Mưa dầm sông bến',
-      description: 'Ván ướt trơn, tay vẫn vững.',
-      condition: 'Qua một màn có mưa hoặc bão.',
-      icon: 'directionsBoat',
-      group: AchievementGroup.craft,
-      tier: AchievementTier.bronze,
-      measure: (s) {
-        final w = s.passedRun?.level.weather;
-        return _flag(w == 'rain' || w == 'storm');
-      },
-    ),
-    AchievementDef(
       id: 'symmetric',
       name: 'Thợ đối xứng',
       description: 'Bên trái sao, bên phải vậy.',
@@ -617,28 +592,16 @@ List<AchievementDef> buildAchievements(int levelCount) {
       ),
     ),
     AchievementDef(
-      id: 'hydraulic',
-      name: 'Thợ thủy lực',
-      description: 'Cầu biết nâng mình khi cần.',
-      condition: 'Qua một màn bằng cầu có thanh thủy lực.',
-      icon: 'science',
-      group: AchievementGroup.hunt,
-      tier: AchievementTier.silver,
-      measure: (s) => _flag(
-        s.passedRun?.beams.any((b) => b.material == BridgeMaterial.hydraulic) ??
-            false,
-      ),
-    ),
-    AchievementDef(
       id: 'all_materials',
       name: 'Đủ nghề',
-      description: 'Gỗ, thép, cáp, thủy lực, mặt đường: món nào cũng thạo.',
-      condition: 'Dùng cả 5 loại vật liệu trong các cầu đã qua.',
+      description: 'Gỗ, thép, cáp, mặt đường: món nào cũng thạo.',
+      condition: 'Dùng cả 4 loại vật liệu trong các cầu đã qua.',
       icon: 'layers',
       group: AchievementGroup.hunt,
       tier: AchievementTier.silver,
-      target: BridgeMaterial.values.length,
-      measure: (s) => s.usedMaterials.length,
+      target: BridgeMaterial.buildable.length,
+      measure: (s) =>
+          BridgeMaterial.buildable.where(s.usedMaterials.contains).length,
     ),
     // ---- Cần cù ----
     AchievementDef(
@@ -695,16 +658,6 @@ List<AchievementDef> buildAchievements(int levelCount) {
       tier: AchievementTier.silver,
       target: 3600,
       measure: (s) => s.stats.playSeconds,
-    ),
-    AchievementDef(
-      id: 'designer',
-      name: 'Kiến trúc sư riêng',
-      description: 'Màn chơi do chính tay anh vẽ.',
-      condition: 'Lưu một màn tự tạo.',
-      icon: 'edit',
-      group: AchievementGroup.grind,
-      tier: AchievementTier.bronze,
-      measure: (s) => _flag(s.stats.customLevelsMade > 0 || s.customLevels > 0),
     ),
   ];
 }
@@ -832,8 +785,15 @@ class AchievementService extends ChangeNotifier {
   }
 
   int get total => defs.length;
-  int get unlockedCount => store.achievementUnlocks.length;
-  int get unseenCount => store.unseenAchievements.length;
+  int get unlockedCount {
+    final unlocked = store.achievementUnlocks;
+    return defs.where((def) => unlocked.containsKey(def.id)).length;
+  }
+
+  int get unseenCount {
+    final unseen = store.unseenAchievements;
+    return defs.where((def) => unseen.contains(def.id)).length;
+  }
 
   void markAllSeen() {
     if (unseenCount == 0) return;
@@ -860,7 +820,7 @@ class AchievementService extends ChangeNotifier {
   }
 
   /// Chấm lại các huy hiệu theo số liệu hiện có (không có lượt chạy). Dùng sau
-  /// khi cộng thời gian chơi, lưu màn tự tạo, mở sổ...
+  /// khi cộng thời gian chơi, mở sổ...
   List<AchievementDef> evaluate() => _evaluate(null);
 
   void addBeamsPlaced(int count) {

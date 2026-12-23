@@ -71,7 +71,6 @@ Future<BootResult> bootGame() async {
   final profile = await profileFuture;
   SceneQualitySettings.init(store.sceneQuality, profile: profile);
   StartupTrace.mark('device: $profile');
-  DayTimeSettings.init(store.dayTime);
   _followSceneQuality();
   // No-op unless the legacy GLB fleet is switched on (GlbVehicleCache.enabled).
   await GlbVehicleCache.preloadAll();

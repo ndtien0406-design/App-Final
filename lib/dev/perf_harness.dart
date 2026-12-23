@@ -6,8 +6,7 @@
 // /proc/self (same unit as `top`: 100% = one core), frame stats from FrameTiming.
 //
 // Scenario line:  label | key=value key=value ...
-//   screen=menu|map|settings|build|run   level=1..12   q=low|medium|high
-//   hour=auto|morning|afternoon|sunset|night   wx=day|night|rain|storm
+//   screen=menu|map|settings|build|run   level=1..10   q=low|medium|high
 //   view=flat|tilt   warm=<s>  meas=<s>
 //   pan=1  (simulate a continuous camera pan while measuring)
 import 'dart:async';
@@ -25,7 +24,6 @@ import '../core/api.dart';
 import '../scene/build_camera.dart';
 import '../scene/frame_governor.dart';
 import '../scene/quality.dart';
-import '../scene/weather.dart';
 import 'perf_stage.dart';
 import '../ui/view_models/game_view_model.dart';
 
@@ -122,17 +120,6 @@ class PerfHarness {
     } else if (q != null) {
       SceneQualitySettings.current.value = q;
     }
-    final hour = kv['hour'];
-    if (hour != null) {
-      DayTimeSettings.current.value = DayTime.parse(hour) ?? DayTime.auto;
-    }
-    final wx = kv['wx'];
-    if (wx != null) {
-      for (final k in WeatherKind.values) {
-        if (k.name == wx) WeatherCycle.debugLatest?.value = k;
-      }
-    }
-
     // Always start from the menu so every scenario begins from the same state.
     game.panel = null;
     game.goTo(AppScreen.menu);

@@ -222,7 +222,7 @@ void main() {
     expect(g.beams.length, 4);
 
     // Chọn khung quanh nửa đầu
-    await tester.tap(_chip('Chọn nhiều'));
+    g.pointer.tool = EditToolMode.select;
     await _pumpFor(tester, 100);
     expect(g.pointer.tool, EditToolMode.select);
     final tl = rig.at(0.2, 0.65);
@@ -241,6 +241,17 @@ void main() {
     await tester.tap(_chip('Tháo dầm'));
     await _pumpFor(tester, 100);
     expect(g.pointer.tool, EditToolMode.delete);
+    final first = g.beams.first;
+    final from = g.point(first.fromId)!;
+    final to = g.point(first.toId)!;
+    final midpoint = Offset.lerp(rig.at(from.x, from.y), rig.at(to.x, to.y), 0.5)!;
+    await tester.tapAt(midpoint);
+    await _pumpFor(tester, 100);
+    expect(g.beams.map((beam) => beam.id), isNot(contains(first.id)));
+    await tester.tap(_chip('Hoàn tác'));
+    await _pumpFor(tester, 100);
+    expect(g.beams.length, 4);
+
     final y = rig.at(0, 1.25).dy;
     await tester.dragFrom(
       Offset(rig.at(0.2, 1.25).dx, y - 40),
@@ -304,12 +315,10 @@ void main() {
       await rig.shot(tester, 'build_tools_default');
 
       g.toggleAnalysis();
-      g.toggleSymmetry();
       await _pumpFor(tester, 300);
-      await rig.shot(tester, 'build_analysis_symmetry');
+      await rig.shot(tester, 'build_analysis');
 
       g.toggleAnalysis();
-      g.toggleSymmetry();
       g.selectAll();
       await _pumpFor(tester, 300);
       await rig.shot(tester, 'build_selection_bar');
@@ -345,6 +354,13 @@ void main() {
   testWidgets(
     'neo tự do vào vách bằng cử chỉ kéo, vòng sáng chỉ hiện khi chạm',
     (tester) async {
+      // Tính năng neo tự do mặc định TẮT: bật cờ để kiểm đường mã còn nguyên.
+      Terrain.freeAnchoring = true;
+      EditOps.gridOnly = false;
+      addTearDown(() {
+        Terrain.freeAnchoring = false;
+        EditOps.gridOnly = true;
+      });
       final rig = await _enter(tester);
       final g = rig.game;
       g.material = BridgeMaterial.wood;
@@ -403,86 +419,78 @@ void main() {
     },
   );
 
-  // Trạng thái nghỉ sạch: không hình thoi/vòng/chấm nào trên cảnh; chỉ khi bấm
-  // "Gợi ý" mới hiện neo gợi ý; khi kéo chỉ sáng dải đất đá gần ngón tay.
-  for (final levelId in [1, 5]) {
-    testWidgets('màn $levelId: nghỉ sạch, kéo chỉ sáng mép đất đá', (
+  // Neo cố định hiện thường trực (hình thoi nhỏ có viền) ở trạng thái nghỉ;
+  // kéo thì ghim vào nút lưới / neo cố định gần nhất, đầu thanh không bao giờ
+  // nằm giữa hai nút.
+  for (final levelId in [1, 5, 10]) {
+    testWidgets('màn $levelId: neo cố định thường trực, kéo ghim nút lưới', (
       tester,
     ) async {
       final rig = await _enter(tester, level: levelId);
       final g = rig.game;
-      expect(g.showAnchorHints, isFalse);
+      expect(Terrain.freeAnchoring, isFalse);
+      expect(g.showAnchorHints, isTrue);
+      expect(g.hiddenHintIds, isEmpty);
       expect(g.revealedAnchorIds, isEmpty);
-      await rig.shot(tester, 'clean_level${levelId}_rest');
+      await rig.shot(tester, 'fixed_level${levelId}_rest');
       final rest = await rig.pixels(tester);
 
-      // Neo gợi ý chỉ hiện khi bấm "Gợi ý": ảnh khác hẳn quanh từng neo đó.
-      final hints = g.level.anchors.where(g.isHintAnchor).toList();
-      expect(hints, isNotEmpty);
+      // Đối chứng: bật cờ neo tự do và ẩn gợi ý -> các hình thoi biến mất,
+      // nên ảnh phải khác hẳn quanh từng neo cố định đang thấy.
+      final anchors = g.level.anchors.where(
+        (a) => a.isGround && !a.isStart && !a.isEnd,
+      );
+      Terrain.freeAnchoring = true;
+      addTearDown(() => Terrain.freeAnchoring = false);
       g.setAnchorHints(true);
+      g.setAnchorHints(false);
       await _pumpFor(tester, 250);
-      await rig.shot(tester, 'clean_level${levelId}_hints');
-      final shown = await rig.pixels(tester);
-      var differing = 0;
-      for (final a in hints) {
+      expect(g.showAnchorHints, isFalse);
+      final hidden = await rig.pixels(tester);
+      var seen = 0;
+      var visible = 0;
+      for (final a in anchors) {
         final c = rig.at(a.x, a.y);
         if (c.dx < 10 || c.dx > 894 || c.dy < 10 || c.dy > 396) continue;
+        visible++;
         var diff = 0;
         for (var dy = -9; dy <= 9; dy++) {
           for (var dx = -9; dx <= 9; dx++) {
             final i = ((c.dy.round() + dy) * rest.$1 + c.dx.round() + dx) * 4;
-            diff += (rest.$2[i] - shown.$2[i]).abs();
-            diff += (rest.$2[i + 1] - shown.$2[i + 1]).abs();
+            diff += (rest.$2[i] - hidden.$2[i]).abs();
+            diff += (rest.$2[i + 1] - hidden.$2[i + 1]).abs();
           }
         }
-        if (diff > 600) differing++;
+        if (diff > 600) seen++;
       }
-      expect(
-        differing,
-        greaterThan(0),
-        reason: 'neo gợi ý phải hiện khi bấm Gợi ý',
-      );
-      // Tự ẩn sau vài giây.
-      await tester.pump(const Duration(seconds: 7));
+      expect(visible, greaterThan(0));
+      expect(seen, visible, reason: 'mọi neo cố định phải thấy rõ khi nghỉ');
+      Terrain.freeAnchoring = false;
       await _pumpFor(tester, 250);
-      expect(g.revealedAnchorIds, isEmpty);
-      final again = await rig.pixels(tester);
-      var drift = 0; // khác biệt so với ảnh nghỉ ban đầu
-      var stillShown = 0; // khác biệt so với ảnh đang hiện neo gợi ý
-      for (final a in hints) {
-        final c = rig.at(a.x, a.y);
-        if (c.dx < 10 || c.dx > 894 || c.dy < 10 || c.dy > 396) continue;
-        for (var dy = -9; dy <= 9; dy++) {
-          for (var dx = -9; dx <= 9; dx++) {
-            final i = ((c.dy.round() + dy) * rest.$1 + c.dx.round() + dx) * 4;
-            drift += (rest.$2[i] - again.$2[i]).abs();
-            stillShown += (shown.$2[i] - again.$2[i]).abs();
-          }
-        }
-      }
-      // Mây/nước có thể làm ảnh nhích chút (giờ trong ngày đã cố định ở
-      // resetGlobals), nhưng sau khi ẩn, ảnh phải gần ảnh nghỉ hơn là gần ảnh
-      // còn hiện hình thoi. Không dùng ngưỡng tuyệt đối: nó phụ thuộc pha hoạt cảnh.
-      expect(
-        drift,
-        lessThan(stillShown),
-        reason: 'neo gợi ý chưa ẩn hẳn (drift=$drift, còn-giống-ảnh-hiện=$stillShown)',
-      );
 
-      // Kéo một đầu thanh từ mép đường: chỉ có vòng bắt dính + nhãn + dải mép đất.
+      // Kéo từ đầu mặt đường tới chỗ NẰM GIỮA hai nút lưới.
       g.material = BridgeMaterial.wood;
       final start = g.level.anchors.firstWhere(
         (a) => a.id == g.level.startAnchorId,
       );
       final s = rig.at(start.x, start.y);
+      final target = rig.at(start.x + 0.76, start.y - 0.74); // lệch nút (0.75,.75)
       final gesture = await tester.startGesture(s);
-      await gesture.moveTo(s + const Offset(30, -20));
-      await gesture.moveTo(s + const Offset(60, 10));
+      await gesture.moveTo(s + (target - s) * 0.5);
+      await gesture.moveTo(target);
       await _pumpFor(tester, 450);
-      await rig.shot(tester, 'clean_level${levelId}_drag');
+      await rig.shot(tester, 'fixed_level${levelId}_drag');
       await gesture.up();
       await _pumpFor(tester, 500);
-      await rig.shot(tester, 'clean_level${levelId}_after');
+      await rig.shot(tester, 'fixed_level${levelId}_after');
+      expect(g.beams.length, 1, reason: 'kéo thả đặt được một thanh');
+      for (final id in [g.beams.first.fromId, g.beams.first.toId]) {
+        final p = g.point(id)!;
+        final onGrid =
+            ((p.x / Lattice.step).round() * Lattice.step - p.x).abs() < 1e-6 &&
+            ((p.y / Lattice.step).round() * Lattice.step - p.y).abs() < 1e-6;
+        expect(onGrid || id == start.id, isTrue, reason: '$id ngoài lưới');
+      }
     });
   }
 }

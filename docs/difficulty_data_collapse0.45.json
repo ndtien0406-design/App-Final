@@ -1,0 +1,1430 @@
+[
+  {
+    "level": 1,
+    "budget": 1180,
+    "star3": 940,
+    "star2": 1060,
+    "preset": 984,
+    "presetBeams": 8,
+    "best": null,
+    "bestBeams": 8,
+    "bestNonRoad": 4,
+    "bestPeak": 1.0077931800525073,
+    "bestBroken": 2,
+    "bestTime": 3.308333333333333,
+    "tried": 5715,
+    "legal": 5196,
+    "won": 0,
+    "sims": 4786,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_2-j_100_200",
+        "from": "a_0_2",
+        "to": "j_100_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_200-j_200_200",
+        "from": "j_100_200",
+        "to": "j_200_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_200-j_300_200",
+        "from": "j_200_200",
+        "to": "j_300_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_300_200-a_4_2",
+        "from": "j_300_200",
+        "to": "a_4_2",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "W:a_0_3-j_100_200",
+        "from": "a_0_3",
+        "to": "j_100_200",
+        "mat": "WOOD",
+        "len": 1.4142135623730951,
+        "cost": 113
+      },
+      {
+        "id": "W:a_0_3-j_200_200",
+        "from": "a_0_3",
+        "to": "j_200_200",
+        "mat": "WOOD",
+        "len": 2.23606797749979,
+        "cost": 179
+      },
+      {
+        "id": "W:a_4_3-j_300_200",
+        "from": "a_4_3",
+        "to": "j_300_200",
+        "mat": "WOOD",
+        "len": 1.4142135623730951,
+        "cost": 113
+      },
+      {
+        "id": "W:a_4_3-j_200_200",
+        "from": "a_4_3",
+        "to": "j_200_200",
+        "mat": "WOOD",
+        "len": 2.23606797749979,
+        "cost": 179
+      }
+    ]
+  },
+  {
+    "level": 2,
+    "budget": 1270,
+    "star3": 1060,
+    "star2": 1160,
+    "preset": 1056,
+    "presetBeams": 9,
+    "best": null,
+    "bestBeams": 9,
+    "bestNonRoad": 4,
+    "bestPeak": 1.0047351253366488,
+    "bestBroken": 2,
+    "bestTime": 3.3020833333333335,
+    "tried": 5526,
+    "legal": 5375,
+    "won": 0,
+    "sims": 5265,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_3-j_100_280",
+        "from": "a_0_3",
+        "to": "j_100_280",
+        "mat": "ROAD",
+        "len": 1.019803902718557,
+        "cost": 102
+      },
+      {
+        "id": "R:j_100_280-j_200_260",
+        "from": "j_100_280",
+        "to": "j_200_260",
+        "mat": "ROAD",
+        "len": 1.0198039027185568,
+        "cost": 102
+      },
+      {
+        "id": "R:j_200_260-j_300_240",
+        "from": "j_200_260",
+        "to": "j_300_240",
+        "mat": "ROAD",
+        "len": 1.019803902718557,
+        "cost": 102
+      },
+      {
+        "id": "R:j_300_240-j_400_220",
+        "from": "j_300_240",
+        "to": "j_400_220",
+        "mat": "ROAD",
+        "len": 1.0198039027185568,
+        "cost": 102
+      },
+      {
+        "id": "R:j_400_220-a_5_2",
+        "from": "j_400_220",
+        "to": "a_5_2",
+        "mat": "ROAD",
+        "len": 1.019803902718557,
+        "cost": 102
+      },
+      {
+        "id": "W:a_0_1-j_100_280",
+        "from": "a_0_1",
+        "to": "j_100_280",
+        "mat": "WOOD",
+        "len": 2.0591260281974,
+        "cost": 165
+      },
+      {
+        "id": "W:g2-j_200_260",
+        "from": "g2",
+        "to": "j_200_260",
+        "mat": "WOOD",
+        "len": 1.5811388300841893,
+        "cost": 126
+      },
+      {
+        "id": "W:g2-j_300_240",
+        "from": "g2",
+        "to": "j_300_240",
+        "mat": "WOOD",
+        "len": 1.7720045146669348,
+        "cost": 142
+      },
+      {
+        "id": "W:g5-j_400_220",
+        "from": "g5",
+        "to": "j_400_220",
+        "mat": "WOOD",
+        "len": 1.4142135623730951,
+        "cost": 113
+      }
+    ]
+  },
+  {
+    "level": 3,
+    "budget": 1240,
+    "star3": 1110,
+    "star2": 1170,
+    "preset": 1108,
+    "presetBeams": 9,
+    "best": null,
+    "bestBeams": 9,
+    "bestNonRoad": 4,
+    "bestPeak": 1.0045838055872007,
+    "bestBroken": 2,
+    "bestTime": 2.8666666666666667,
+    "tried": 6334,
+    "legal": 5387,
+    "won": 0,
+    "sims": 5171,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_2-j_100_200",
+        "from": "a_0_2",
+        "to": "j_100_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_200-j_200_200",
+        "from": "j_100_200",
+        "to": "j_200_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_200-j_300_200",
+        "from": "j_200_200",
+        "to": "j_300_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_300_200-j_400_200",
+        "from": "j_300_200",
+        "to": "j_400_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_400_200-a_5_2",
+        "from": "j_400_200",
+        "to": "a_5_2",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "C:a_0_0-j_100_200",
+        "from": "a_0_0",
+        "to": "j_100_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_0_0-j_200_200",
+        "from": "a_0_0",
+        "to": "j_200_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:a_5_0-j_400_200",
+        "from": "a_5_0",
+        "to": "j_400_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_5_0-j_300_200",
+        "from": "a_5_0",
+        "to": "j_300_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      }
+    ]
+  },
+  {
+    "level": 4,
+    "budget": 1630,
+    "star3": 1270,
+    "star2": 1450,
+    "preset": 1448,
+    "presetBeams": 10,
+    "best": null,
+    "bestBeams": 10,
+    "bestNonRoad": 4,
+    "bestPeak": 1.0030167121059916,
+    "bestBroken": 2,
+    "bestTime": 2.6083333333333334,
+    "tried": 5952,
+    "legal": 5501,
+    "won": 0,
+    "sims": 5220,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_2-j_100_200",
+        "from": "a_0_2",
+        "to": "j_100_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_200-j_200_200",
+        "from": "j_100_200",
+        "to": "j_200_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_200-a_3_2",
+        "from": "j_200_200",
+        "to": "a_3_2",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:a_3_2-j_400_200",
+        "from": "a_3_2",
+        "to": "j_400_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_400_200-j_500_200",
+        "from": "j_400_200",
+        "to": "j_500_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_500_200-a_6_2",
+        "from": "j_500_200",
+        "to": "a_6_2",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "S:a_0_3-j_100_200",
+        "from": "a_0_3",
+        "to": "j_100_200",
+        "mat": "STEEL",
+        "len": 1.4142135623730951,
+        "cost": 212
+      },
+      {
+        "id": "S:a_3_3-j_200_200",
+        "from": "a_3_3",
+        "to": "j_200_200",
+        "mat": "STEEL",
+        "len": 1.4142135623730951,
+        "cost": 212
+      },
+      {
+        "id": "S:a_3_3-j_400_200",
+        "from": "a_3_3",
+        "to": "j_400_200",
+        "mat": "STEEL",
+        "len": 1.4142135623730951,
+        "cost": 212
+      },
+      {
+        "id": "S:a_6_3-j_500_200",
+        "from": "a_6_3",
+        "to": "j_500_200",
+        "mat": "STEEL",
+        "len": 1.4142135623730951,
+        "cost": 212
+      }
+    ]
+  },
+  {
+    "level": 5,
+    "budget": 1200,
+    "star3": 1110,
+    "star2": 1150,
+    "preset": 1108,
+    "presetBeams": 9,
+    "best": null,
+    "bestBeams": 9,
+    "bestNonRoad": 4,
+    "bestPeak": 1.0040851294767348,
+    "bestBroken": 1,
+    "bestTime": 3.6687499999999997,
+    "tried": 6177,
+    "legal": 5932,
+    "won": 0,
+    "sims": 5774,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_3-j_100_300",
+        "from": "a_0_3",
+        "to": "j_100_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_300-j_200_300",
+        "from": "j_100_300",
+        "to": "j_200_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_300-j_300_300",
+        "from": "j_200_300",
+        "to": "j_300_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_300_300-j_400_300",
+        "from": "j_300_300",
+        "to": "j_400_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_400_300-a_5_3",
+        "from": "j_400_300",
+        "to": "a_5_3",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "C:a_0_1-j_100_300",
+        "from": "a_0_1",
+        "to": "j_100_300",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_0_1-j_200_300",
+        "from": "a_0_1",
+        "to": "j_200_300",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:a_5_1-j_400_300",
+        "from": "a_5_1",
+        "to": "j_400_300",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_5_1-j_300_300",
+        "from": "a_5_1",
+        "to": "j_300_300",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      }
+    ]
+  },
+  {
+    "level": 6,
+    "budget": 1320,
+    "star3": 1160,
+    "star2": 1240,
+    "preset": 1222,
+    "presetBeams": 11,
+    "best": null,
+    "bestBeams": 11,
+    "bestNonRoad": 7,
+    "bestPeak": 1.0018082102059593,
+    "bestBroken": 1,
+    "bestTime": 4.229166666666667,
+    "tried": 7054,
+    "legal": 6149,
+    "won": 0,
+    "sims": 5134,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_3-j_100_300",
+        "from": "a_0_3",
+        "to": "j_100_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_300-j_200_300",
+        "from": "j_100_300",
+        "to": "j_200_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_300-j_300_300",
+        "from": "j_200_300",
+        "to": "j_300_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_300_300-a_4_3",
+        "from": "j_300_300",
+        "to": "a_4_3",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "C:a_0_3-j_50_200",
+        "from": "a_0_3",
+        "to": "j_50_200",
+        "mat": "CABLE",
+        "len": 1.118033988749895,
+        "cost": 67
+      },
+      {
+        "id": "C:j_50_200-j_100_300",
+        "from": "j_50_200",
+        "to": "j_100_300",
+        "mat": "CABLE",
+        "len": 1.118033988749895,
+        "cost": 67
+      },
+      {
+        "id": "C:j_300_200-j_300_300",
+        "from": "j_300_200",
+        "to": "j_300_300",
+        "mat": "CABLE",
+        "len": 1.0,
+        "cost": 60
+      },
+      {
+        "id": "C:j_300_200-j_200_300",
+        "from": "j_300_200",
+        "to": "j_200_300",
+        "mat": "CABLE",
+        "len": 1.4142135623730951,
+        "cost": 85
+      },
+      {
+        "id": "W:a_4_3-j_300_200",
+        "from": "a_4_3",
+        "to": "j_300_200",
+        "mat": "WOOD",
+        "len": 1.4142135623730951,
+        "cost": 113
+      },
+      {
+        "id": "H:a_0_1-j_50_200",
+        "from": "a_0_1",
+        "to": "j_50_200",
+        "mat": "HYDRAULIC",
+        "len": 1.118033988749895,
+        "cost": 190
+      },
+      {
+        "id": "H:a_4_1-j_300_200",
+        "from": "a_4_1",
+        "to": "j_300_200",
+        "mat": "HYDRAULIC",
+        "len": 1.4142135623730951,
+        "cost": 240
+      }
+    ]
+  },
+  {
+    "level": 7,
+    "budget": 1250,
+    "star3": 1120,
+    "star2": 1180,
+    "preset": 1116,
+    "presetBeams": 8,
+    "best": null,
+    "bestBeams": 8,
+    "bestNonRoad": 4,
+    "bestPeak": 1.0256214569656796,
+    "bestBroken": 3,
+    "bestTime": 4.325,
+    "tried": 4858,
+    "legal": 4857,
+    "won": 0,
+    "sims": 4261,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_2-j_100_200",
+        "from": "a_0_2",
+        "to": "j_100_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_200-j_200_200",
+        "from": "j_100_200",
+        "to": "j_200_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_200-j_300_200",
+        "from": "j_200_200",
+        "to": "j_300_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_300_200-a_4_2",
+        "from": "j_300_200",
+        "to": "a_4_2",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "W:a_0_3-j_200_200",
+        "from": "a_0_3",
+        "to": "j_200_200",
+        "mat": "WOOD",
+        "len": 2.23606797749979,
+        "cost": 179
+      },
+      {
+        "id": "W:a_4_3-j_200_200",
+        "from": "a_4_3",
+        "to": "j_200_200",
+        "mat": "WOOD",
+        "len": 2.23606797749979,
+        "cost": 179
+      },
+      {
+        "id": "W:a_0_0-j_100_200",
+        "from": "a_0_0",
+        "to": "j_100_200",
+        "mat": "WOOD",
+        "len": 2.23606797749979,
+        "cost": 179
+      },
+      {
+        "id": "W:a_4_0-j_300_200",
+        "from": "a_4_0",
+        "to": "j_300_200",
+        "mat": "WOOD",
+        "len": 2.23606797749979,
+        "cost": 179
+      }
+    ]
+  },
+  {
+    "level": 8,
+    "budget": 2220,
+    "star3": 1960,
+    "star2": 2090,
+    "preset": 2056,
+    "presetBeams": 17,
+    "best": null,
+    "bestBeams": 17,
+    "bestNonRoad": 8,
+    "bestPeak": 1.0013335873436346,
+    "bestBroken": 2,
+    "bestTime": 2.3895833333333334,
+    "tried": 6157,
+    "legal": 5174,
+    "won": 0,
+    "sims": 5000,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_2-j_100_200",
+        "from": "a_0_2",
+        "to": "j_100_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_200-j_200_200",
+        "from": "j_100_200",
+        "to": "j_200_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_200-j_300_200",
+        "from": "j_200_200",
+        "to": "j_300_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_300_200-j_400_200",
+        "from": "j_300_200",
+        "to": "j_400_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_400_200-j_500_200",
+        "from": "j_400_200",
+        "to": "j_500_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_500_200-j_600_200",
+        "from": "j_500_200",
+        "to": "j_600_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_600_200-j_700_200",
+        "from": "j_600_200",
+        "to": "j_700_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_700_200-j_800_200",
+        "from": "j_700_200",
+        "to": "j_800_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_800_200-a_9_2",
+        "from": "j_800_200",
+        "to": "a_9_2",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "C:a_0_0-j_100_200",
+        "from": "a_0_0",
+        "to": "j_100_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_0_0-j_200_200",
+        "from": "a_0_0",
+        "to": "j_200_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:tower_450_0-j_300_200",
+        "from": "tower_450_0",
+        "to": "j_300_200",
+        "mat": "CABLE",
+        "len": 2.5,
+        "cost": 150
+      },
+      {
+        "id": "C:tower_450_0-j_400_200",
+        "from": "tower_450_0",
+        "to": "j_400_200",
+        "mat": "CABLE",
+        "len": 2.0615528128088303,
+        "cost": 124
+      },
+      {
+        "id": "C:tower_450_0-j_500_200",
+        "from": "tower_450_0",
+        "to": "j_500_200",
+        "mat": "CABLE",
+        "len": 2.0615528128088303,
+        "cost": 124
+      },
+      {
+        "id": "C:tower_450_0-j_600_200",
+        "from": "tower_450_0",
+        "to": "j_600_200",
+        "mat": "CABLE",
+        "len": 2.5,
+        "cost": 150
+      },
+      {
+        "id": "C:a_9_0-j_700_200",
+        "from": "a_9_0",
+        "to": "j_700_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:a_9_0-j_800_200",
+        "from": "a_9_0",
+        "to": "j_800_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      }
+    ]
+  },
+  {
+    "level": 9,
+    "budget": 1160,
+    "star3": 1060,
+    "star2": 1110,
+    "preset": 1056,
+    "presetBeams": 9,
+    "best": null,
+    "bestBeams": 9,
+    "bestNonRoad": 4,
+    "bestPeak": 1.043529625695942,
+    "bestBroken": 2,
+    "bestTime": 3.402083333333333,
+    "tried": 5292,
+    "legal": 4687,
+    "won": 0,
+    "sims": 4513,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_2-j_100_220",
+        "from": "a_0_2",
+        "to": "j_100_220",
+        "mat": "ROAD",
+        "len": 1.019803902718557,
+        "cost": 102
+      },
+      {
+        "id": "R:j_100_220-j_200_240",
+        "from": "j_100_220",
+        "to": "j_200_240",
+        "mat": "ROAD",
+        "len": 1.0198039027185568,
+        "cost": 102
+      },
+      {
+        "id": "R:j_200_240-j_300_260",
+        "from": "j_200_240",
+        "to": "j_300_260",
+        "mat": "ROAD",
+        "len": 1.019803902718557,
+        "cost": 102
+      },
+      {
+        "id": "R:j_300_260-j_400_280",
+        "from": "j_300_260",
+        "to": "j_400_280",
+        "mat": "ROAD",
+        "len": 1.0198039027185568,
+        "cost": 102
+      },
+      {
+        "id": "R:j_400_280-a_5_3",
+        "from": "j_400_280",
+        "to": "a_5_3",
+        "mat": "ROAD",
+        "len": 1.019803902718557,
+        "cost": 102
+      },
+      {
+        "id": "W:g5-j_100_220",
+        "from": "g5",
+        "to": "j_100_220",
+        "mat": "WOOD",
+        "len": 1.4142135623730951,
+        "cost": 113
+      },
+      {
+        "id": "W:g2-j_200_240",
+        "from": "g2",
+        "to": "j_200_240",
+        "mat": "WOOD",
+        "len": 1.7720045146669348,
+        "cost": 142
+      },
+      {
+        "id": "W:g2-j_300_260",
+        "from": "g2",
+        "to": "j_300_260",
+        "mat": "WOOD",
+        "len": 1.5811388300841893,
+        "cost": 126
+      },
+      {
+        "id": "W:a_5_1-j_400_280",
+        "from": "a_5_1",
+        "to": "j_400_280",
+        "mat": "WOOD",
+        "len": 2.0591260281974,
+        "cost": 165
+      }
+    ]
+  },
+  {
+    "level": 10,
+    "budget": 1740,
+    "star3": 1640,
+    "star2": 1690,
+    "preset": 1634,
+    "presetBeams": 12,
+    "best": null,
+    "bestBeams": 12,
+    "bestNonRoad": 6,
+    "bestPeak": 1.002550104783552,
+    "bestBroken": 2,
+    "bestTime": 3.564583333333333,
+    "tried": 6118,
+    "legal": 3871,
+    "won": 0,
+    "sims": 3851,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_2-j_100_200",
+        "from": "a_0_2",
+        "to": "j_100_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_200-j_200_200",
+        "from": "j_100_200",
+        "to": "j_200_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_200-j_300_150",
+        "from": "j_200_200",
+        "to": "j_300_150",
+        "mat": "ROAD",
+        "len": 1.118033988749895,
+        "cost": 112
+      },
+      {
+        "id": "R:j_300_150-j_400_200",
+        "from": "j_300_150",
+        "to": "j_400_200",
+        "mat": "ROAD",
+        "len": 1.118033988749895,
+        "cost": 112
+      },
+      {
+        "id": "R:j_400_200-j_500_200",
+        "from": "j_400_200",
+        "to": "j_500_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_500_200-a_6_2",
+        "from": "j_500_200",
+        "to": "a_6_2",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "C:a_0_0-j_100_200",
+        "from": "a_0_0",
+        "to": "j_100_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_0_0-j_200_200",
+        "from": "a_0_0",
+        "to": "j_200_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:a_0_0-j_300_150",
+        "from": "a_0_0",
+        "to": "j_300_150",
+        "mat": "CABLE",
+        "len": 3.3541019662496847,
+        "cost": 201
+      },
+      {
+        "id": "C:a_6_0-j_300_150",
+        "from": "a_6_0",
+        "to": "j_300_150",
+        "mat": "CABLE",
+        "len": 3.3541019662496847,
+        "cost": 201
+      },
+      {
+        "id": "C:a_6_0-j_400_200",
+        "from": "a_6_0",
+        "to": "j_400_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:a_6_0-j_500_200",
+        "from": "a_6_0",
+        "to": "j_500_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      }
+    ]
+  },
+  {
+    "level": 11,
+    "budget": 2700,
+    "star3": 2450,
+    "star2": 2570,
+    "preset": 2554,
+    "presetBeams": 21,
+    "best": null,
+    "bestBeams": 21,
+    "bestNonRoad": 11,
+    "bestPeak": 1.0024545623551924,
+    "bestBroken": 1,
+    "bestTime": 2.65,
+    "tried": 6651,
+    "legal": 5195,
+    "won": 0,
+    "sims": 5011,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_2-j_100_200",
+        "from": "a_0_2",
+        "to": "j_100_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_200-j_200_200",
+        "from": "j_100_200",
+        "to": "j_200_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_200-j_300_200",
+        "from": "j_200_200",
+        "to": "j_300_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_300_200-j_400_200",
+        "from": "j_300_200",
+        "to": "j_400_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_400_200-j_500_200",
+        "from": "j_400_200",
+        "to": "j_500_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_500_200-j_600_200",
+        "from": "j_500_200",
+        "to": "j_600_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_600_200-j_700_200",
+        "from": "j_600_200",
+        "to": "j_700_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_700_200-j_800_200",
+        "from": "j_700_200",
+        "to": "j_800_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_800_200-j_900_200",
+        "from": "j_800_200",
+        "to": "j_900_200",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_900_200-a_10_2",
+        "from": "j_900_200",
+        "to": "a_10_2",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "C:tower_3-j_200_200",
+        "from": "tower_3",
+        "to": "j_200_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:tower_3-j_300_200",
+        "from": "tower_3",
+        "to": "j_300_200",
+        "mat": "CABLE",
+        "len": 2.0,
+        "cost": 120
+      },
+      {
+        "id": "C:tower_3-j_400_200",
+        "from": "tower_3",
+        "to": "j_400_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:tower_3-j_500_200",
+        "from": "tower_3",
+        "to": "j_500_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:tower_7-j_500_200",
+        "from": "tower_7",
+        "to": "j_500_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:tower_7-j_600_200",
+        "from": "tower_7",
+        "to": "j_600_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:tower_7-j_700_200",
+        "from": "tower_7",
+        "to": "j_700_200",
+        "mat": "CABLE",
+        "len": 2.0,
+        "cost": 120
+      },
+      {
+        "id": "C:tower_7-j_800_200",
+        "from": "tower_7",
+        "to": "j_800_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:tower_7-j_900_200",
+        "from": "tower_7",
+        "to": "j_900_200",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:a_0_0-j_100_200",
+        "from": "a_0_0",
+        "to": "j_100_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_10_0-j_900_200",
+        "from": "a_10_0",
+        "to": "j_900_200",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      }
+    ]
+  },
+  {
+    "level": 12,
+    "budget": 2230,
+    "star3": 1800,
+    "star2": 2010,
+    "preset": 2008,
+    "presetBeams": 18,
+    "best": null,
+    "bestBeams": 18,
+    "bestNonRoad": 12,
+    "bestPeak": 1.009072415645394,
+    "bestBroken": 3,
+    "bestTime": 4.270833333333333,
+    "tried": 7433,
+    "legal": 6673,
+    "won": 0,
+    "sims": 5634,
+    "distinctWins": 0,
+    "distinctWinsWithin3Star": 0,
+    "winCostMin": null,
+    "winCostMedian": null,
+    "neighbourWinRate": null,
+    "design": [
+      {
+        "id": "R:a_0_3-j_100_300",
+        "from": "a_0_3",
+        "to": "j_100_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_100_300-j_200_300",
+        "from": "j_100_300",
+        "to": "j_200_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_200_300-j_300_300",
+        "from": "j_200_300",
+        "to": "j_300_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_300_300-j_400_300",
+        "from": "j_300_300",
+        "to": "j_400_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_400_300-j_500_300",
+        "from": "j_400_300",
+        "to": "j_500_300",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "R:j_500_300-a_6_3",
+        "from": "j_500_300",
+        "to": "a_6_3",
+        "mat": "ROAD",
+        "len": 1.0,
+        "cost": 100
+      },
+      {
+        "id": "C:a_0_3-j_100_200",
+        "from": "a_0_3",
+        "to": "j_100_200",
+        "mat": "CABLE",
+        "len": 1.4142135623730951,
+        "cost": 85
+      },
+      {
+        "id": "C:j_100_200-j_100_300",
+        "from": "j_100_200",
+        "to": "j_100_300",
+        "mat": "CABLE",
+        "len": 1.0,
+        "cost": 60
+      },
+      {
+        "id": "C:j_100_200-j_200_300",
+        "from": "j_100_200",
+        "to": "j_200_300",
+        "mat": "CABLE",
+        "len": 1.4142135623730951,
+        "cost": 85
+      },
+      {
+        "id": "C:j_100_200-j_300_300",
+        "from": "j_100_200",
+        "to": "j_300_300",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_6_3-j_500_200",
+        "from": "a_6_3",
+        "to": "j_500_200",
+        "mat": "CABLE",
+        "len": 1.4142135623730951,
+        "cost": 85
+      },
+      {
+        "id": "C:j_500_200-j_500_300",
+        "from": "j_500_200",
+        "to": "j_500_300",
+        "mat": "CABLE",
+        "len": 1.0,
+        "cost": 60
+      },
+      {
+        "id": "C:j_500_200-j_400_300",
+        "from": "j_500_200",
+        "to": "j_400_300",
+        "mat": "CABLE",
+        "len": 1.4142135623730951,
+        "cost": 85
+      },
+      {
+        "id": "C:j_500_200-j_300_300",
+        "from": "j_500_200",
+        "to": "j_300_300",
+        "mat": "CABLE",
+        "len": 2.23606797749979,
+        "cost": 134
+      },
+      {
+        "id": "C:a_0_1-j_200_300",
+        "from": "a_0_1",
+        "to": "j_200_300",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "C:a_6_1-j_400_300",
+        "from": "a_6_1",
+        "to": "j_400_300",
+        "mat": "CABLE",
+        "len": 2.8284271247461903,
+        "cost": 170
+      },
+      {
+        "id": "H:a_1_1-j_100_200",
+        "from": "a_1_1",
+        "to": "j_100_200",
+        "mat": "HYDRAULIC",
+        "len": 1.0,
+        "cost": 170
+      },
+      {
+        "id": "H:a_5_1-j_500_200",
+        "from": "a_5_1",
+        "to": "j_500_200",
+        "mat": "HYDRAULIC",
+        "len": 1.0,
+        "cost": 170
+      }
+    ]
+  }
+]

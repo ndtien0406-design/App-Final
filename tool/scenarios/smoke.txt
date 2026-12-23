@@ -1,2 +1,2 @@
 smoke-menu | screen=menu warm=2 meas=3
-smoke-L1-build | screen=build level=1 q=medium hour=morning wx=day warm=3 meas=5
+smoke-L1-build | screen=build level=1 q=medium warm=3 meas=5

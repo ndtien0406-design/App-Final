@@ -178,11 +178,11 @@ void main() {
     );
   });
 
-  testWidgets('level intro, level 11', (tester) async {
+  testWidgets('level intro, level 10', (tester) async {
     await film(
       tester,
-      name: 'intro_l11',
-      levelId: 11,
+      name: 'intro_l10',
+      levelId: 10,
       total: Motion.cameraIntro,
       setup: (cam) => cam.armIntro(),
       orbitAtStart: false,

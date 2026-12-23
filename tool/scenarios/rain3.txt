@@ -1,3 +1,0 @@
-L5-rain-build | screen=build level=5 q=medium hour=auto wx=rain view=flat warm=3 meas=7
-L12-storm-build | screen=build level=12 q=medium hour=night wx=storm view=flat warm=3 meas=7
-L1-storm-build | screen=build level=1 q=medium hour=sunset wx=storm view=flat warm=3 meas=7

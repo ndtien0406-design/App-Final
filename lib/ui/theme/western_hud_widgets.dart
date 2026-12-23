@@ -182,7 +182,7 @@ class _GaugeNeedlePainter extends CustomPainter {
   bool shouldRepaint(covariant _GaugeNeedlePainter old) => old.v != v;
 }
 
-// ---- Biểu tượng vật liệu: gỗ, thép, dây thừng, mặt đường, thủy lực ----
+// ---- Biểu tượng vật liệu: gỗ, thép, dây thừng, mặt đường ----
 class MaterialGlyph extends StatelessWidget {
   const MaterialGlyph({
     super.key,
@@ -331,22 +331,6 @@ class _GlyphPainter extends CustomPainter {
           final x = w * (0.02 + i * 0.24);
           canvas.drawLine(Offset(x, h * 0.3), Offset(x, h * 0.78), line);
         }
-      case BridgeMaterial.hydraulic:
-        // Xi lanh và ty đẩy.
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(w * 0.04, h * 0.28, w * 0.5, h * 0.44),
-            const Radius.circular(3),
-          ),
-          fill..color = const Color(0xFF7A5A34),
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(w * 0.5, h * 0.42, w * 0.4, h * 0.16),
-          fill..color = const Color(0xFFC9CFCF),
-        );
-        fill.color = kBrassHi;
-        canvas.drawCircle(Offset(w * 0.1, h * 0.5), 2.2, fill);
-        canvas.drawCircle(Offset(w * 0.93, h * 0.5), 2.2, fill);
     }
   }
 

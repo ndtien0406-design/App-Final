@@ -44,7 +44,6 @@ class MemoryStoreBackend implements StoreBackend {
       ..achievements.addAll(_data.achievements)
       ..quests.addAll(_data.quests)
       ..materials.addAll(_data.materials)
-      ..customLevels.addAll(_data.customLevels)
       ..history.addAll(_data.history)
       ..tutorial.addAll(_data.tutorial);
     applyBatch(s, b, historyLimit: historyLimit);

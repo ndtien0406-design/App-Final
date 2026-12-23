@@ -47,6 +47,8 @@ void resetGlobals() {
   // cảnh 3D, nên ảnh chụp cùng một cảnh khác nhau tuỳ máy chạy nhanh hay chậm.
   DayTimeSettings.current.value = DayTime.afternoon;
 
+  // Thời tiết của app đứng yên (chu kỳ ngẫu nhiên không hạt giống đổi mưa/bão giữa chừng).
+
   GlbVehicleCache.enabled = false;
   DecorCache.enabled = true;
   DecorCache.clear();

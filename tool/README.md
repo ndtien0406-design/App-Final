@@ -62,7 +62,7 @@ subst X: "D:\App Cuối kì"; cd X:\flutter
 .\tool\build_perf.ps1 -Build 3100 -Extra XC_NOGOV=true     # build profile + cài; -Clean = bản sạch không harness
 .\tool\perf_matrix.ps1 -Scenarios tool\scenarios\matrix.txt -Tag sau   # chạy kịch bản, ghi tool\perf_matrix.csv
 ```
-* Mỗi dòng kịch bản: `nhãn | screen=menu|map|settings|build|run level=1..12 q=veryLow|low|medium|high|auto hour=auto|morning|afternoon|sunset|night wx=day|night|rain|storm view=flat|tilt pan=1 warm=<giây> meas=<giây>`.
+* Mỗi dòng kịch bản: `nhãn | screen=menu|map|settings|build|run level=1..10 q=veryLow|low|medium|high|auto view=flat|tilt pan=1 warm=<giây> meas=<giây>`.
 * CPU lấy từ `/proc/self/task/*/stat` (100% = một nhân, cùng đơn vị với `top`); FPS/p90/p99/số khung >16/>33 ms từ `FrameTiming`
   (`build`, `raster` là ngân sách thật; tổng thời gian khung gồm cả chờ vsync nên phồng lên ở khung vẽ bằng Timer nhịp thấp).
   Cột `stages` là thời gian từng công đoạn (`f-project` = chiếu/tô màu CPU), mesh nặng nhất, số lần trúng cache màu.

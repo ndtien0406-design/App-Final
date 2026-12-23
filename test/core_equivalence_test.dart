@@ -36,13 +36,13 @@ Map<String, double> _referenceStatic(Level level, List<Beam> beams) {
       : heaviest * kGravity / math.max(1.0, deck.length * 0.6);
   const h = 1.0 / 480;
   for (var i = 0; i < 720; i++) {
-    s.accumulate(kGravity, true);
+    s.accumulate(kGravity);
     for (final n in deck) {
       n.fy += load;
     }
     s.integrate(h, 12.0, double.maxFinite, level.gridHeight + 4.0);
   }
-  s.accumulate(kGravity, true);
+  s.accumulate(kGravity);
   s.stress();
   for (final m in s.members) {
     result[m.src.id] = m.stressRatio.clamp(0.0, 1.2);
@@ -76,6 +76,17 @@ bool _naiveBuried(Level level, double ax, double ay, double bx, double by) {
 }
 
 void main() {
+  // Golden ghi khi neo tự do trên địa hình và bắt dính tự do còn bật: giữ hai
+  // cờ đó bật trong test này để vẫn kiểm chứng tương đương số học của các
+  // đường mã ấy (mặc định của game là TẮT, xem Terrain.freeAnchoring).
+  setUpAll(() {
+    Terrain.freeAnchoring = true;
+    EditOps.gridOnly = false;
+  });
+  tearDownAll(() {
+    Terrain.freeAnchoring = false;
+    EditOps.gridOnly = true;
+  });
   final golden =
       jsonDecode(File('test/golden/core_baseline.json').readAsStringSync())
           as Map<String, dynamic>;
@@ -219,7 +230,7 @@ void main() {
     expect(checked, greaterThan(100));
   });
 
-  test('lời giải mẫu cả 12 màn vẫn thắng và đúng mốc sao', () {
+  test('lời giải mẫu cả 10 màn vẫn thắng và đúng mốc sao', () {
     for (final level in Levels.all) {
       final beams = level.presetEvidence!.successful;
       final sim = Simulation(level, beams, 1.0);

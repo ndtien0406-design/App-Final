@@ -43,17 +43,6 @@ enum BridgeMaterial {
     massPerMeter: 8.0,
     color: 0xFFA855F7,
     tensionOnly: true,
-  ),
-  hydraulic(
-    shortName: 'Thủy lực',
-    unitRate: 170,
-    maxLength: 2.8,
-    maxStressThreshold: 0.26,
-    stiffnessK: 78000.0,
-    dampingC: 460.0,
-    massPerMeter: 24.0,
-    color: 0xFF06B6D4,
-    hydraulicStrokeRatio: -0.32,
   );
 
   const BridgeMaterial({
@@ -67,7 +56,6 @@ enum BridgeMaterial {
     required this.color,
     this.tensionOnly = false,
     this.isRoadSurface = false,
-    this.hydraulicStrokeRatio = 0.0,
   });
 
   final String shortName;
@@ -80,7 +68,8 @@ enum BridgeMaterial {
   final int color;
   final bool tensionOnly;
   final bool isRoadSurface;
-  final double hydraulicStrokeRatio;
+
+  static const buildable = values;
 
   String get serializedName => name.toUpperCase();
 
@@ -174,7 +163,6 @@ class Beam {
     required this.length,
     required this.cost,
     this.material = BridgeMaterial.road,
-    this.hydraulicTargetStrain,
   });
 
   final String id;
@@ -183,7 +171,6 @@ class Beam {
   final double length;
   final int cost;
   final BridgeMaterial material;
-  final double? hydraulicTargetStrain;
 
   Beam copyWith({
     String? id,
@@ -192,7 +179,6 @@ class Beam {
     double? length,
     int? cost,
     BridgeMaterial? material,
-    double? hydraulicTargetStrain,
   }) {
     return Beam(
       id: id ?? this.id,
@@ -201,8 +187,6 @@ class Beam {
       length: length ?? this.length,
       cost: cost ?? this.cost,
       material: material ?? this.material,
-      hydraulicTargetStrain:
-          hydraulicTargetStrain ?? this.hydraulicTargetStrain,
     );
   }
 
@@ -219,8 +203,7 @@ class Beam {
           toId == other.toId &&
           length == other.length &&
           cost == other.cost &&
-          material == other.material &&
-          hydraulicTargetStrain == other.hydraulicTargetStrain;
+          material == other.material;
 
   @override
   int get hashCode => Object.hash(
@@ -230,7 +213,6 @@ class Beam {
     length,
     cost,
     material,
-    hydraulicTargetStrain,
   );
 }
 
@@ -446,10 +428,9 @@ class Level {
     this.convoy = const [],
     this.starCheckpoints = const [],
     this.boatChallenge,
-    this.isCustom = false,
     this.presetEvidence,
     this.difficulty = 1,
-    this.allowedMaterials = BridgeMaterial.values,
+    this.allowedMaterials = BridgeMaterial.buildable,
     this.thriftyCost,
     this.sideQuests = const [],
     this.splitJoints = const {},
@@ -479,7 +460,6 @@ class Level {
   final List<VehicleSpec> convoy;
   final List<StarCheckpoint> starCheckpoints;
   final BoatChallenge? boatChallenge;
-  final bool isCustom;
   final Evidence? presetEvidence;
   final int difficulty;
   final List<BridgeMaterial> allowedMaterials;
@@ -520,7 +500,6 @@ class Level {
     List<VehicleSpec>? convoy,
     List<StarCheckpoint>? starCheckpoints,
     BoatChallenge? boatChallenge,
-    bool? isCustom,
     Evidence? presetEvidence,
     int? difficulty,
     List<BridgeMaterial>? allowedMaterials,
@@ -555,7 +534,6 @@ class Level {
       convoy: convoy ?? this.convoy,
       starCheckpoints: starCheckpoints ?? this.starCheckpoints,
       boatChallenge: boatChallenge ?? this.boatChallenge,
-      isCustom: isCustom ?? this.isCustom,
       presetEvidence: presetEvidence ?? this.presetEvidence,
       difficulty: difficulty ?? this.difficulty,
       allowedMaterials: allowedMaterials ?? this.allowedMaterials,
@@ -594,7 +572,6 @@ class Level {
     convoy: convoy,
     starCheckpoints: starCheckpoints,
     boatChallenge: boatChallenge,
-    isCustom: isCustom,
     difficulty: difficulty,
     allowedMaterials: allowedMaterials,
     thriftyCost: thriftyCost,
@@ -649,7 +626,7 @@ class Level {
   String get title =>
       name.replaceFirst(RegExp(r'^Màn[^:]*:\s*', caseSensitive: false), '');
 
-  String get tag => isCustom ? 'Màn tự tạo' : 'Màn $id';
+  String get tag => 'Màn $id';
 }
 
 class PlacementCheck {

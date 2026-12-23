@@ -23,7 +23,7 @@ Mỗi hàng trong bảng bên dưới liệt kê toàn bộ cột. Mốc thời 
 | `custom_levels` | `id` (PK), `name`, `json` (cấu hình màn), `created_at`, `updated_at`. |
 | `tutorial` | `step_id` (PK), `seen`, `updated_at`. Lưu các bước và mẹo đã xem. |
 
-Bốn FK trỏ về `level_progress.level_id` với `ON DELETE CASCADE`. Màn dựng sẵn nằm trong mã game, màn tự tạo nằm trong `custom_levels`, còn `level_progress` thống nhất khóa cho dữ liệu phát sinh từ cả hai. Lịch sử có chỉ mục theo màn và thời điểm, cùng chỉ mục theo thời điểm trên toàn bộ bảng. Thành tích có chỉ mục riêng cho huy hiệu chưa xem. Game hiện lưu tổng số giây chơi trong `stats`. Thời lượng riêng của mỗi lượt và kỷ lục thời gian chưa có nguồn dữ liệu.
+Bốn FK trỏ về `level_progress.level_id` với `ON DELETE CASCADE`. Chiến dịch nằm trong mã game. Bảng `custom_levels` thuộc schema cũ và được giữ lại để bảo toàn dữ liệu đã lưu. Lịch sử có chỉ mục theo màn và thời điểm, cùng chỉ mục theo thời điểm trên toàn bộ bảng. Thành tích có chỉ mục riêng cho huy hiệu chưa xem. Game hiện lưu tổng số giây chơi trong `stats`. Thời lượng riêng của mỗi lượt và kỷ lục thời gian chưa có nguồn dữ liệu.
 
 ## Mở, ghi và chuyển dữ liệu cũ
 

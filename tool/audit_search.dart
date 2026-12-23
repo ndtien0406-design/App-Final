@@ -28,14 +28,9 @@ String _sig(List<Beam> beams) {
 const Map<int, String> _kOptimizedSpecs = {
   1: 'W:0,3 1,2; 4,3 3,2; 1,2 2,1 3,2; 2,1 2,2',
   4: 'S:0,3 1,2; 3,3 2,2/W:3,3 4,2; 6,3 5,2',
-  6: 'C:0,3 0.5,2 1,3; 4,3 3.5,2 3,3; 0.5,2 2,3/H:0,1 0.5,2; 4,1 3.5,2',
   8:
       'R:0,2 1,2 2,1.5 3,1.5 4,1.5 5,1.5 6,1.5 7,1.5 8,2 9,2/'
       'C:0,0 1,2; 0,0 2,1.5; tower_450_0 3,1.5; tower_450_0 4,1.5; tower_450_0 5,1.5; tower_450_0 6,1.5; 9,0 7,1.5; 9,0 8,2',
-  11:
-      'C:tower_3 2,2; tower_3 3,2; tower_3 4,2; tower_3 5,2; tower_7 5,2; tower_7 6,2; tower_7 7,2; tower_7 8,2; 0,0 1,2; 10,0 9,2',
-  12:
-      'C:0,3 1,2 1,3; 1,2 2,3; 1,2 3,3; 6,3 5,2; 5,2 5,3; 5,2 4,3; 5,2 3,3/H:1,1 1,2; 5,1 5,2',
 };
 
 List<Beam>? _optimizedStart(Level level) {
@@ -57,8 +52,9 @@ List<Beam>? _optimizedStart(Level level) {
 }
 
 class _Eval {
-  _Eval(this.level, this.strict);
+  _Eval(this.level, this.strict, this.collapse);
   final Level level;
+  final double collapse;
 
   /// strict: thắng chỉ khi không thanh nào gãy (cầu nguyên vẹn).
   final bool strict;
@@ -67,9 +63,9 @@ class _Eval {
   /// Thắng = qua kiểm tra luật + xe tới đích, trong ngân sách.
   ({bool win, double peak, int broken, double time}) run(List<Beam> beams) {
     final r = Rules.evaluate(level, beams);
-    if (!r.passed) return (win: false, peak: 0, broken: 0, time: 0);
+    if (!r.passed) return (win: false, peak: 9, broken: 99, time: 0);
     sims++;
-    final sim = Simulation(level, beams, 1.0);
+    final sim = Simulation(level, beams, collapse);
     var i = 0;
     while (!sim.reachedEnd && !sim.failed && i++ < 100) {
       sim.step(0.25);
@@ -206,13 +202,15 @@ Map<String, Object?> searchLevel(
   int restarts,
   int seed,
   bool strict,
+  double collapse,
 ) {
-  final ev = _Eval(level, strict);
+  final ev = _Eval(level, strict, collapse);
   final presetCost = _cost(level.presetEvidence!.successful);
   final wins = <String, int>{}; // chữ ký -> chi phí
   final withinStar3 = <String>{};
   var best = level.presetEvidence!.successful;
-  var bestCost = presetCost;
+  // Với hệ số sập khác 1 lời giải mẫu có thể không còn thắng.
+  var bestCost = ev.run(best).win ? presetCost : 1 << 30;
   var tried = 0;
   var legal = 0;
   var won = 0;
@@ -228,6 +226,8 @@ Map<String, Object?> searchLevel(
     var cur = [...starts[rs % starts.length]];
     // Khởi đầu thêm: nửa số lần restart bắt đầu từ bản đã được chống chéo.
     var curCost = _cost(cur);
+    var curWins = ev.run(cur).win;
+    var curFit = curWins ? 0.0 : 1e9;
     for (var it = 0; it < iters; it++) {
       // 1-3 phép biến đổi liên tiếp.
       List<Beam>? cand = cur;
@@ -244,12 +244,31 @@ Map<String, Object?> searchLevel(
       final sig = _sig(cand);
       if (c > curCost + 60 && wins.containsKey(sig)) continue;
       final r = ev.run(cand);
+      if (!curWins && !r.win) {
+        // Chưa có lời giải thắng: leo theo mức hỏng (ít thanh gãy, ứng suất thấp).
+        final fit = r.broken * 10.0 + r.peak;
+        if (fit < curFit || curFit >= 1e9) {
+          cur = cand;
+          curCost = c;
+          curFit = fit;
+        }
+        continue;
+      }
       if (isNeighbour) {
         neighbourhoodTries++;
         if (r.win) neighbourhoodWins++;
       }
       if (!r.win) continue;
       won++;
+      if (!curWins) {
+        curWins = true;
+        curCost = c;
+        cur = cand;
+        if (c < bestCost) {
+          best = cand;
+          bestCost = c;
+        }
+      }
       wins[sig] = c;
       if (c <= level.starCostLimit) withinStar3.add(sig);
       // Chấp nhận nếu không đắt hơn (cho phép đi ngang để thoát bẫy).
@@ -272,7 +291,7 @@ Map<String, Object?> searchLevel(
     'star2': level.budgetStarLimits[1],
     'preset': presetCost,
     'presetBeams': level.presetEvidence!.successful.length,
-    'best': bestCost,
+    'best': bestCost >= 1 << 30 ? null : bestCost,
     'bestBeams': best.length,
     'bestNonRoad': best.where((b) => !b.material.isRoadSurface).length,
     'bestPeak': bestEval.peak,
@@ -312,6 +331,10 @@ void main(List<String> args) {
   }
 
   final strict = args.contains('--strict');
+  final collapse = args
+      .where((a) => a.startsWith('--collapse='))
+      .map((a) => double.parse(a.split('=')[1]))
+      .firstOrNull ?? 1.0;
   final iters = arg('iters', 1500);
   final restarts = arg('restarts', 3);
   final only = args
@@ -323,7 +346,7 @@ void main(List<String> args) {
   for (final level in Levels.all) {
     if (only.isNotEmpty && !only.contains(level.id)) continue;
     final sw = Stopwatch()..start();
-    final r = searchLevel(level, iters, restarts, 20260101, strict);
+    final r = searchLevel(level, iters, restarts, 20260101, strict, collapse);
     results.add(r);
     stdout.writeln(
       'L${level.id}: preset ${r['preset']} -> best ${r['best']} '
@@ -335,12 +358,16 @@ void main(List<String> args) {
   }
   final json = const JsonEncoder.withIndent('  ').convert(results);
   File(
-    strict ? 'docs/difficulty_data_strict.json' : 'docs/difficulty_data.json',
+    collapse != 1.0
+        ? 'docs/difficulty_data_collapse$collapse.json'
+        : strict
+        ? 'docs/difficulty_data_strict.json'
+        : 'docs/difficulty_data.json',
   ).writeAsStringSync(json);
   final optima = {
     for (final r in results) '${r['level']}': r['design'],
   };
-  if (strict && only.isEmpty) {
+  if (strict && only.isEmpty && collapse == 1.0) {
     File(
       'test/golden/audit_optima.json',
     ).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(optima));

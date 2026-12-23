@@ -1,15 +1,15 @@
 // Construction controls, live simulation, results, and replay.
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
-import 'package:flutter/scheduler.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import '../../core/api.dart';
 import '../theme/western_hud_widgets.dart';
 import '../theme/western_theme.dart';
 import '../view_models/game_view_model.dart';
 import 'build_controls.dart';
 import 'build_overlay.dart';
-import 'objectives_hud.dart';
 import 'result_panel.dart';
 import 'tutorial_overlay.dart';
 
@@ -35,7 +35,6 @@ Color materialPaint(BridgeMaterial material) => switch (material) {
   BridgeMaterial.wood => const Color(0xFFA9713F),
   BridgeMaterial.steel => const Color(0xFF75818A),
   BridgeMaterial.cable => const Color(0xFFC9B48A),
-  BridgeMaterial.hydraulic => const Color(0xFF7C8A5C),
 };
 
 int warnLevel(int current, double stress) {
@@ -45,7 +44,7 @@ int warnLevel(int current, double stress) {
   return 0;
 }
 
-/// Bề ngang chừa cho cụm hoàn tác/mục tiêu phụ ở góc phải trên.
+/// Bề ngang chừa cho cụm hoàn tác ở góc phải trên.
 const double _kTopRightReserve = 262;
 
 class PlayHud extends StatefulWidget {
@@ -133,7 +132,7 @@ class _PlayHudState extends State<PlayHud> {
         _storyStamp != game.openStamp &&
         story != null &&
         story.isNotEmpty &&
-        !game.level.isCustom &&
+        game.firstVisit &&
         game.beams.isEmpty;
     final tutorialOn =
         building &&
@@ -199,39 +198,39 @@ class _PlayHudState extends State<PlayHud> {
                       alignment: Alignment.topCenter,
                       child: RepaintBoundary(child: _BudgetPill(game: game)),
                     ),
-                    // Điện tín / gợi ý nằm giữa bảng công cụ (trái) và cụm
-                    // hoàn tác + mục tiêu (phải) nên không đè lên cái nào.
-                    Positioned(
-                      left: kRailExpandedWidth + 8,
-                      right: _kTopRightReserve,
-                      top: 62,
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: RepaintBoundary(
-                          key: const ValueKey<String>('top-notice'),
-                          child: ListenableBuilder(
-                            listenable: tutorial,
-                            builder: (context, _) =>
-                                game.checkResult != null &&
-                                    pointer.selected == null &&
-                                    pointer.dragFrom == null
-                                ? CheckCard(game: game)
-                                : tutorialOn &&
-                                    tutorial.active &&
-                                    !game.showingRunBlock &&
-                                    !game.showingRejection
-                                ? TutorialTelegram(game: game)
-                                : _HintBanner(
-                                    game: game,
-                                    pointer: pointer,
-                                    guide: widget.guide,
-                                    remaining: widget.remaining,
-                                    showGuide: widget.showGuide,
-                                  ),
+                    if (!game.intro && !showStory)
+                      Positioned(
+                        left: kBuildToolRailWidth + 8,
+                        right: kBuildToolRailWidth + 8,
+                        top: 62,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: RepaintBoundary(
+                            key: const ValueKey<String>('top-notice'),
+                            child: ListenableBuilder(
+                              listenable: tutorial,
+                              builder: (context, _) =>
+                                  game.checkResult != null &&
+                                      pointer.selected == null &&
+                                      pointer.dragFrom == null
+                                  ? CheckCard(game: game)
+                                  : tutorialOn &&
+                                      tutorial.active &&
+                                      !game.showingRunBlock &&
+                                      !game.showingRejection
+                                  ? TutorialTelegram(game: game)
+                                  : _HintBanner(
+                                      key: ValueKey(game.openStamp),
+                                      game: game,
+                                      pointer: pointer,
+                                      guide: widget.guide,
+                                      remaining: widget.remaining,
+                                      showGuide: widget.showGuide,
+                                    ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     Align(
                       alignment: Alignment.topRight,
                       child: SingleChildScrollView(
@@ -278,8 +277,6 @@ class _PlayHudState extends State<PlayHud> {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            RepaintBoundary(child: ObjectivesChip(game: game)),
                             if (game.analysis) ...[
                               const SizedBox(height: 6),
                               RepaintBoundary(child: StressLegend(game: game)),
@@ -306,19 +303,7 @@ class _PlayHudState extends State<PlayHud> {
                     Positioned(
                       left: 0,
                       top: 56,
-                      child: RepaintBoundary(
-                        child: _RailCoverGate(
-                          pointer: pointer,
-                          builder: (context, cover) => ListenableBuilder(
-                            listenable: tutorial,
-                            builder: (context, _) => BuildToolRail(
-                              game: game,
-                              autoCollapse: cover,
-                              forceExpanded: tutorialOn && tutorial.wantsRail,
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: RepaintBoundary(child: BuildToolRail(game: game)),
                     ),
                     if (pointer.hasSelection)
                       Align(
@@ -391,82 +376,6 @@ class _PlayHudState extends State<PlayHud> {
         ],
       ),
     );
-  }
-}
-
-/// Bảng công cụ mở ra có che vùng xây (khớp / điểm lưới) hay không đủ chỗ?
-/// Toạ độ chiếu của neo đổi gần như mỗi khung khi xoay camera, nên chỉ dựng
-/// lại phần con khi kết quả (có che / không) đổi, không dựng lại cả HUD.
-class _RailCoverGate extends StatefulWidget {
-  const _RailCoverGate({required this.pointer, required this.builder});
-
-  final PointerState pointer;
-  final Widget Function(BuildContext context, bool cover) builder;
-
-  @override
-  State<_RailCoverGate> createState() => _RailCoverGateState();
-}
-
-class _RailCoverGateState extends State<_RailCoverGate> {
-  Size _size = Size.zero;
-  EdgeInsets _padding = EdgeInsets.zero;
-  bool _cover = false;
-  bool _pending = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.pointer.addListener(_onPointer);
-  }
-
-  @override
-  void didUpdateWidget(covariant _RailCoverGate old) {
-    super.didUpdateWidget(old);
-    if (old.pointer != widget.pointer) {
-      old.pointer.removeListener(_onPointer);
-      widget.pointer.addListener(_onPointer);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.pointer.removeListener(_onPointer);
-    super.dispose();
-  }
-
-  bool _compute() {
-    final top = _padding.top + 8 + 56;
-    if (_size.height < top + kRailExpandedHeight + 80) return true;
-    final rect = Rect.fromLTWH(
-      _padding.left + 8,
-      top,
-      kRailExpandedWidth,
-      kRailExpandedHeight,
-    ).inflate(14);
-    return widget.pointer.anchors.values.any(rect.contains);
-  }
-
-  void _onPointer() {
-    if (!mounted || _compute() == _cover) return;
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      if (_pending) return;
-      _pending = true;
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        _pending = false;
-        if (mounted && _compute() != _cover) setState(() {});
-      });
-    } else {
-      setState(() {});
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _size = MediaQuery.sizeOf(context);
-    _padding = MediaQuery.paddingOf(context);
-    _cover = _compute();
-    return widget.builder(context, _cover);
   }
 }
 
@@ -925,7 +834,7 @@ class _TripBarPainter extends CustomPainter {
   bool shouldRepaint(covariant _TripBarPainter old) => old.game != game;
 }
 
-// ---- Budget Pill ----
+// ---- Bảng ngân sách ----
 class _BudgetPill extends StatelessWidget {
   const _BudgetPill({required this.game});
   final GameViewModel game;
@@ -936,97 +845,177 @@ class _BudgetPill extends StatelessWidget {
     final cost = game.totalCost;
     final remaining = level.budget - cost;
     final over = remaining < 0;
-    final canRun = game.runBlockReason == null;
     final limits = level.budgetStarLimits;
-    final denom = math.max(1, level.budget);
+    final canRun = game.runBlockReason == null;
+    final budget = math.max(1, level.budget);
+    final balanceLabel = over ? 'Vượt \$${-remaining}' : 'Còn \$$remaining';
+    final balanceColor = over ? const Color(0xFFFFB7A4) : const Color(0xFFD8E8B6);
+    final progressColor = over
+        ? kCoral
+        : (cost > level.starCostLimit ? kActionGold : kGood);
 
-    // Chạm bảng ngân sách để mở Bảng kê vật tư (danh sách thanh + tổng chi phí).
-    return GestureDetector(
-      key: const ValueKey<String>('budget-pill'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () => game.panel = AppPanel.materials,
-      child: SizedBox(
-      width: 288,
-      child: PlankBox(
-        fill: kWood,
-        rivets: true,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: WesternLabel(
-                    level.isCustom ? 'Tự tạo' : 'Màn ${level.id}',
-                    color: kCommandMute,
-                    size: 11,
-                    bold: true,
+    return LayoutBuilder(
+      builder: (context, constraints) => SizedBox(
+        width: (constraints.maxWidth - 324).clamp(184.0, 308.0),
+        child: Semantics(
+          button: true,
+          hint: 'Mở bảng kê vật tư',
+          child: GestureDetector(
+            key: const ValueKey<String>('budget-pill'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => game.panel = AppPanel.materials,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF382D23), Color(0xFF221A15)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF8D6C45)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    offset: Offset(0, 3),
+                    blurRadius: 8,
                   ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.only(right: 5),
-                  child: CoinIcon(size: 18),
-                ),
-                Text(
-                  '\$$cost',
-                  style: TextStyle(
-                    color: over ? const Color(0xFFE9A98F) : kCream,
-                    fontFamily: 'RokkittSlab',
-                    fontSize: 18,
-                    height: 24 / 18,
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      WesternLabel(
-                        ' / \$${level.budget}',
-                        color: kCommandMute,
-                        size: 11,
-                      ),
-                      WesternLabel(
-                        over ? 'Vượt \$${-remaining}' : 'Còn \$$remaining',
-                        color: over ? const Color(0xFFE9A98F) : kCream,
-                        size: 11,
-                      ),
-                    ],
-                  ),
-                ),
-                for (final limit in limits)
-                  SheriffStar(
-                    size: 21,
-                    on: canRun && cost <= limit,
-                    off: const Color(0x66CDBC9E),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Stack(
-              children: [
-                WesternProgress(
-                  fraction: (cost / denom).clamp(0.0, 1.0),
-                  track: const Color(0x99000000),
-                  fill: over
-                      ? kDanger
-                      : (cost > level.starCostLimit ? kGold : kGood),
-                ),
-                Positioned.fill(
-                  child: CustomPaint(
-                    painter: _BudgetTicksPainter(
-                      limits: limits.skip(1).toList(),
-                      budget: denom,
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 5, 10, 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                WesternLabel(
+                                  'MÀN ${level.id.toString().padLeft(2, '0')}',
+                                  color: kActionGold,
+                                  size: 11,
+                                  bold: true,
+                                ),
+                                const SizedBox(width: 8),
+                                const WesternLabel(
+                                  'NGÂN SÁCH',
+                                  color: kCommandMute,
+                                  size: 11,
+                                  bold: true,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Semantics(
+                          label: 'Mốc sao ngân sách',
+                          child: Row(
+                            children: [
+                              for (final limit in limits)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 2),
+                                  child: SheriffStar(
+                                    size: 15,
+                                    on: canRun && cost <= limit,
+                                    off: const Color(0x66CDBC9E),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        const WesternIcon(
+                          icon: WesternIconId.listAlt,
+                          size: 14,
+                          tint: kCommandMute,
+                        ),
+                      ],
                     ),
-                  ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const CoinIcon(size: 15),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text(
+                                  '\$$cost',
+                                  style: TextStyle(
+                                    color: over ? balanceColor : kCream,
+                                    fontFamily: 'RokkittSlab',
+                                    fontSize: 20,
+                                    height: 1,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                WesternLabel(
+                                  '/ \$${level.budget}',
+                                  color: kCommandMute,
+                                  size: 12,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: balanceColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: WesternLabel(
+                              balanceLabel,
+                              color: balanceColor,
+                              size: 12,
+                              bold: true,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      height: 5,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          WesternProgress(
+                            fraction: (cost / budget).clamp(0.0, 1.0),
+                            track: const Color(0xFF130E0B),
+                            fill: progressColor,
+                          ),
+                          CustomPaint(
+                            painter: _BudgetTicksPainter(
+                              limits: limits.skip(1).toList(),
+                              budget: budget,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
-    ),
     );
   }
 }
@@ -1039,22 +1028,23 @@ class _BudgetTicksPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = kCream.withValues(alpha: 0.9)
-      ..strokeWidth = 1.5;
+      ..color = kCream.withValues(alpha: 0.7)
+      ..strokeWidth = 1;
     for (final limit in limits) {
       final x = size.width * (limit / budget).clamp(0.0, 1.0);
-      canvas.drawLine(Offset(x, -2.0), Offset(x, size.height + 2.0), p);
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
     }
   }
 
   @override
   bool shouldRepaint(covariant _BudgetTicksPainter old) =>
-      old.budget != budget || old.limits.length != limits.length;
+      old.budget != budget || !listEquals(old.limits, limits);
 }
 
-// ---- Hint Parchment Banner ----
+// ---- Thông báo ngắn trên màn xây ----
 class _HintBanner extends StatefulWidget {
   const _HintBanner({
+    super.key,
     required this.game,
     required this.pointer,
     required this.guide,
@@ -1073,8 +1063,22 @@ class _HintBanner extends StatefulWidget {
 }
 
 class _HintBannerState extends State<_HintBanner> {
-  String _lastText = '';
-  bool _lastBad = false;
+  bool _showIdleTip = true;
+  Timer? _idleTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _idleTimer = Timer(const Duration(seconds: 4), () {
+      setState(() => _showIdleTip = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _idleTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1120,8 +1124,6 @@ class _HintBannerState extends State<_HintBanner> {
           : 'Chạm để chọn, kéo khung để chọn nhiều thanh';
     } else if (pointer.tool == EditToolMode.move) {
       text = 'Kéo khớp qua chỗ khác nè, cậu thợ';
-    } else if (pointer.tool == EditToolMode.delete) {
-      text = 'Chạm hoặc vuốt qua thanh muốn tháo';
     } else if (pointer.tool == EditToolMode.split) {
       text = 'Chạm khớp để tách ra hay gộp lại';
     } else if (guide != null) {
@@ -1141,17 +1143,19 @@ class _HintBannerState extends State<_HintBanner> {
     } else if (pointer.selected != null) {
       text =
           'Chạm điểm kia để nối ${game.material.shortName.toLowerCase()} nghen';
-    } else if (pointer.tool == EditToolMode.build && game.beams.isEmpty) {
-      text = 'Cậu thợ, kéo từ neo ra chỗ trống hoặc chạm hai điểm để nối thanh';
+    } else if (_showIdleTip &&
+        pointer.tool == EditToolMode.build &&
+        game.beams.isEmpty) {
+      text = 'Chạm hai điểm hoặc kéo từ một neo để nối thanh';
     } else {
       text = '';
     }
 
-    final bad = (estimate != null && !estimate.allowed) || over > 0;
-    if (text.isNotEmpty) {
-      _lastText = text;
-      _lastBad = bad;
-    }
+    final bad =
+        (estimate != null && !estimate.allowed) ||
+        over > 0 ||
+        game.showingRejection ||
+        game.showingRunBlock;
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
@@ -1169,31 +1173,45 @@ class _HintBannerState extends State<_HintBanner> {
           ? const SizedBox.shrink(key: ValueKey<String>('empty'))
           : IgnorePointer(
               key: const ValueKey<String>('hint'),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: TelegramPaper(
-                  alert: _lastBad,
-                  maxWidth: 520,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      _lastText,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: _lastBad ? kDanger : kInk,
-                        fontFamily: 'RokkittBody',
-                        fontSize: 13,
-                        height: 18 / 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              child: _PlayNotice(text: text, alert: bad),
             ),
+    );
+  }
+}
+
+class _PlayNotice extends StatelessWidget {
+  const _PlayNotice({required this.text, this.alert = false});
+
+  final String text;
+  final bool alert;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 440),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: kCommand.withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: alert ? kCoral : kBrassLo),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: alert ? const Color(0xFFFFBDAC) : kCream,
+              fontFamily: 'RokkittBody',
+              fontSize: 14,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1245,19 +1263,105 @@ class _RunHintState extends State<_RunHint> {
     if (text.isEmpty) return const SizedBox.shrink();
     return IgnorePointer(
       key: const ValueKey<String>('run-hint'),
-      child: TelegramPaper(
-        maxWidth: 480,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            text,
-            maxLines: 1,
-            style: const TextStyle(
-              color: kInk,
-              fontFamily: 'RokkittBody',
-              fontSize: 13,
-              height: 18 / 13,
-              fontWeight: FontWeight.w700,
+      child: _PlayNotice(text: text),
+    );
+  }
+}
+
+/// Tóm tắt lý do và các điều kiện sau khi kiểm tra cầu.
+class CheckCard extends StatelessWidget {
+  const CheckCard({super.key, required this.game});
+  final GameViewModel game;
+
+  @override
+  Widget build(BuildContext context) {
+    final result = game.checkResult!;
+    final passed = result.passed;
+    final accent = passed ? const Color(0xFFD8E8B6) : kActionGold;
+    final reason = passed
+        ? 'Đường sáng xanh · ${result.pathBeamIds.length} thanh nối hai bờ.'
+        : (result.unmetReason ?? 'Mặt đường chưa nối liền hai bờ.');
+
+    return IgnorePointer(
+      key: const ValueKey<String>('check-card'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 430),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: kCommand.withValues(alpha: 0.97),
+            border: Border.all(color: kBrassLo),
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x55000000),
+                blurRadius: 8,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: WesternIcon(
+                          icon: passed ? WesternIconId.check : WesternIconId.warning,
+                          tint: accent,
+                          size: 15,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          WesternLabel(
+                            passed ? 'Cầu đã thông' : 'Cần chỉnh cầu',
+                            color: accent,
+                            size: 16,
+                            bold: true,
+                          ),
+                          Text(
+                            reason,
+                            key: const ValueKey<String>('check-card-text'),
+                            style: const TextStyle(
+                              color: kCream,
+                              fontFamily: 'RokkittBody',
+                              fontSize: 13,
+                              height: 1.15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 5,
+                  runSpacing: 4,
+                  children: [
+                    _CheckStatus('Nối hai bờ', result.isContinuous),
+                    _CheckStatus('Ngân sách', result.isWithinBudget),
+                    if (game.beams.isNotEmpty)
+                      _CheckStatus('Neo bờ', result.isAnchored),
+                  ],
+                ),
+              ],
             ),
           ),
         ),
@@ -1266,76 +1370,34 @@ class _RunHintState extends State<_RunHint> {
   }
 }
 
-/// Điện tín kết quả nút "Kiểm tra": ba điều kiện của đề (nối liền hai bờ, trong
-/// ngân sách, kết cấu tới bờ) kèm lý do chưa đạt. Giữ tới khi sửa cầu.
-class CheckCard extends StatelessWidget {
-  const CheckCard({super.key, required this.game});
-  final GameViewModel game;
+class _CheckStatus extends StatelessWidget {
+  const _CheckStatus(this.label, this.passed);
+  final String label;
+  final bool passed;
 
   @override
   Widget build(BuildContext context) {
-    final r = game.checkResult!;
-    final ok = r.passed;
-    Widget item(bool good, String text) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        WesternIcon(
-          icon: good ? WesternIconId.check : WesternIconId.close,
-          size: 14,
-          tint: good ? kGo : kDanger,
+    final ink = passed ? const Color(0xFFD8E8B6) : kActionGold;
+    return Semantics(
+      label: '$label, ${passed ? 'đạt' : 'cần chỉnh'}',
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: ink.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(4),
         ),
-        const SizedBox(width: 3),
-        Text(
-          text,
-          style: TextStyle(
-            color: good ? kInk : kDanger,
-            fontFamily: 'RokkittBody',
-            fontSize: 13,
-            height: 18 / 13,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    );
-    final budget = game.level.budget;
-    final money = r.isWithinBudget
-        ? '\$${r.totalCost}/\$$budget (còn \$${r.remainingBudget})'
-        : '\$${r.totalCost}/\$$budget (vượt \$${-r.remainingBudget})';
-    return IgnorePointer(
-      key: const ValueKey<String>('check-card'),
-      child: TelegramPaper(
-        alert: !ok,
-        maxWidth: 560,
-        tag: ok ? 'THÔNG CẦU' : 'CHƯA ĐẠT',
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  item(r.isContinuous, 'Nối liền hai bờ'),
-                  const SizedBox(width: 12),
-                  item(r.isWithinBudget, money),
-                  const SizedBox(width: 12),
-                  item(r.isAnchored, 'Kết cấu tới bờ'),
-                ],
+              WesternIcon(
+                icon: passed ? WesternIconId.check : WesternIconId.warning,
+                size: 11,
+                tint: ink,
               ),
-              Text(
-                ok
-                    ? 'Đường sáng xanh: ${r.pathBeamIds.length} thanh nối hai bờ. Sửa cầu là mất dấu.'
-                    : (r.unmetReason ?? 'Mặt đường chưa nối liền hai bờ.'),
-                key: const ValueKey<String>('check-card-text'),
-                style: TextStyle(
-                  color: ok ? kInk : kDanger,
-                  fontFamily: 'RokkittBody',
-                  fontSize: 12,
-                  height: 16 / 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              const SizedBox(width: 4),
+              WesternLabel(label, color: ink, size: 11, bold: true),
             ],
           ),
         ),
@@ -1569,6 +1631,8 @@ class _BuildTray extends StatelessWidget {
             .toList();
         final hasGuide =
             game.level.presetEvidence?.successful.isNotEmpty == true;
+        final checking = game.checkResult != null;
+        final checkLabel = checking ? 'Ẩn kiểm tra' : 'Kiểm tra';
         final guideLabel = showGuide ? 'Ẩn gợi ý' : 'Gợi ý';
 
         return Row(
@@ -1607,11 +1671,11 @@ class _BuildTray extends StatelessWidget {
                       // sách không (chưa chạy xe). Đạt thì tô sáng đường.
                       WesternChip(
                         key: const ValueKey<String>('check-bridge'),
-                        text: wide ? 'Kiểm tra' : null,
-                        iconLabel: wide ? null : 'Kiểm tra cầu',
-                        onClick: game.checkBridge,
+                        text: wide ? checkLabel : null,
+                        iconLabel: wide ? null : checkLabel,
+                        onClick: game.toggleBridgeCheck,
                         icon: WesternIconId.checkCircle,
-                        selected: game.checkResult?.passed == true,
+                        selected: checking,
                         height: 48,
                         fill: kCommand,
                         color: kCream,

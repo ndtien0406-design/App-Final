@@ -13,6 +13,7 @@ import 'package:xuong_cau_flutter/data/store.dart';
 import 'package:xuong_cau_flutter/main.dart';
 import 'package:xuong_cau_flutter/scene/glb_loader.dart';
 import 'package:xuong_cau_flutter/scene/quarry_scene.dart';
+import 'package:xuong_cau_flutter/scene/quality.dart';
 import 'package:xuong_cau_flutter/scene/weather.dart';
 import 'package:xuong_cau_flutter/ui/theme/western_theme.dart';
 import 'package:xuong_cau_flutter/ui/view_models/game_view_model.dart';
@@ -190,45 +191,15 @@ void main() {
     await tester.tap(_squareBtn('Đóng'));
     await _pumpFor(tester, 400);
 
-    // 2. LevelMapScreen: một tấm bản đồ chứa cả 10 màn + LevelEditorSheet
+    // 2. LevelMapScreen: bản đồ chỉ chứa các màn chiến dịch
     await tester.tap(find.text('Chọn màn'));
     await _pumpFor(tester, 600);
-    expect(find.text('Màn tự tạo'), findsOneWidget);
+    expect(find.text('Màn tự tạo'), findsNothing);
     for (var i = 1; i <= Levels.all.length; i++) {
       expect(find.text('$i'), findsOneWidget, reason: 'thiếu màn $i');
     }
     expect(find.text('0/${Levels.all.length} màn đã qua'), findsOneWidget);
 
-    await tester.tap(find.text('Màn tự tạo'));
-    await _pumpFor(tester, 250);
-    expect(find.text('Tạo màn mới'), findsOneWidget);
-
-    // Open & close LevelEditorSheet
-    await tester.tap(find.text('Tạo màn mới'));
-    await _pumpFor(tester, 400);
-    expect(find.text('Thiết kế màn chơi'), findsOneWidget);
-    await tester.tap(find.text('Thử tải'));
-    await _pumpFor(tester, 150);
-    final boatOption = find.text('Tàu thủy qua gầm cầu');
-    await tester.scrollUntilVisible(
-      boatOption,
-      115,
-      scrollable: find.descendant(
-        of: find.byType(RawScrollbar),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    expect(boatOption.hitTestable(), findsOneWidget);
-    expect(find.text('Lưu & chơi').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Thông tin'));
-    await _pumpFor(tester, 150);
-    expect(find.text('TÊN MÀN'), findsOneWidget);
-    await tester.tap(_squareBtn('Đóng'));
-    await _pumpFor(tester, 400);
-
-    // Đóng danh sách màn tự tạo rồi vào màn 1 ngay trên bản đồ
-    await tester.tap(_squareBtn('Đóng danh sách'));
-    await _pumpFor(tester, 250);
     await tester.tap(find.text('1'));
     // Wait through SaloonDoor LevelWipe (800ms close + 1500ms poster + 900ms open, x Motion.slowdown)
     await _pumpFor(tester, 1200);
@@ -276,20 +247,22 @@ void main() {
     await tester.tap(_chipIcon('Tạm dừng'));
     await _pumpFor(tester, 400);
     expect(find.text('Tạm dừng'), findsOneWidget);
-    await tester.tap(find.text('Bản vẽ'));
+    await tester.tap(find.text('Chế độ xây'));
     await _pumpFor(tester, 150);
-    final autoTruss = game.autoTruss;
-    await tester.tap(find.text('Tự đan giàn gỗ'));
-    await _pumpFor(tester, 200);
-    expect(game.autoTruss, !autoTruss);
-    await tester.tap(find.text('Tự đan giàn gỗ'));
-    await _pumpFor(tester, 200);
+    expect(find.text('Tự đan giàn gỗ'), findsNothing);
+    expect(find.text('Tách khớp'), findsNothing);
+    expect(find.text('Lật đối xứng'), findsNothing);
     await tester.tap(find.text('Âm thanh'));
     await _pumpFor(tester, 150);
     expect(find.text('Nhạc nền'), findsOneWidget);
     await tester.tap(find.text('Hồ sơ màn'));
     await _pumpFor(tester, 150);
-    await tester.tap(find.text('Vật tư'));
+    expect(find.text('Tạo màn'), findsNothing);
+    expect(find.text('Xem lại hướng dẫn').hitTestable(), findsOneWidget);
+    expect(find.text('Vật tư'), findsNothing);
+    game.panel = null;
+    await _pumpFor(tester, 350);
+    await tester.tap(find.text('Bảng kê'));
     await _pumpFor(tester, 350);
     expect(find.text('Bảng kê vật tư'), findsOneWidget);
     expect(find.text('Ngân sách'), findsOneWidget);
@@ -442,20 +415,23 @@ void main() {
 
     game.goTo(AppScreen.menu);
     await _pumpFor(tester, 350);
-    WeatherKind currentWeather() => tester
-        .widget<QuarrySceneWidget>(find.byType(QuarrySceneWidget))
-        .weather;
-    expect(currentWeather(), WeatherKind.day);
-    await tester.pump(const Duration(minutes: 5));
-    await tester.pump();
-    final menuWeather = currentWeather();
-    expect(menuWeather, isNot(WeatherKind.day));
-    game.play(game.level, showIntro: false);
-    await _pumpFor(tester, 350);
-    expect(currentWeather(), menuWeather);
-    await tester.pump(const Duration(minutes: 5));
-    await tester.pump();
-    expect(currentWeather(), isNot(menuWeather));
+    void expectDaylight() {
+      final scene = tester.widget<QuarrySceneWidget>(find.byType(QuarrySceneWidget));
+      expect(scene.weather, WeatherKind.day);
+      expect(scene.daylightOnly, isTrue);
+    }
+
+    // Một tùy chọn đêm đã lưu từ phiên bản trước không đổi cảnh chơi.
+    final oldTime = DayTimeSettings.current.value;
+    addTearDown(() => DayTimeSettings.current.value = oldTime);
+    DayTimeSettings.current.value = DayTime.night;
+    await tester.pump(const Duration(minutes: 6));
+    expectDaylight();
+    game.play(Levels.all[5], showIntro: false);
+    await _pumpFor(tester, 3800);
+    expect(game.level.id, 6);
+    await tester.pump(const Duration(minutes: 6));
+    expectDaylight();
 
     // Ensure zero FlutterError / overflow exceptions and clean unmount/dispose
     expect(tester.takeException(), isNull);

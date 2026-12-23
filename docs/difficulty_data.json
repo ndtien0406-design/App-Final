@@ -6,40 +6,41 @@
     "star2": 1060,
     "preset": 984,
     "presetBeams": 8,
-    "best": 626,
-    "bestBeams": 6,
-    "bestNonRoad": 2,
-    "bestPeak": 0.9812939712839003,
-    "bestTime": 5.429166666666666,
-    "tried": 8152,
-    "legal": 8136,
-    "won": 1431,
-    "sims": 7800,
-    "distinctWins": 953,
-    "distinctWinsWithin3Star": 384,
-    "winCostMin": 626,
-    "winCostMedian": 964,
-    "neighbourWinRate": 0.2291444420738212,
+    "best": 798,
+    "bestBeams": 7,
+    "bestNonRoad": 3,
+    "bestPeak": 0.9558767441722438,
+    "bestBroken": 0,
+    "bestTime": 5.141666666666667,
+    "tried": 8277,
+    "legal": 8250,
+    "won": 1361,
+    "sims": 7868,
+    "distinctWins": 840,
+    "distinctWinsWithin3Star": 271,
+    "winCostMin": 798,
+    "winCostMedian": 975,
+    "neighbourWinRate": 0.2156362863819843,
     "design": [
       {
         "id": "R:a_0_2-j_100_200",
         "from": "a_0_2",
-        "to": "j_100_250",
+        "to": "j_100_225",
         "mat": "ROAD",
-        "len": 1.118033988749895,
-        "cost": 112
+        "len": 1.0307764064044151,
+        "cost": 103
       },
       {
         "id": "R:j_100_200-j_200_200",
-        "from": "j_100_250",
-        "to": "j_200_300",
+        "from": "j_100_225",
+        "to": "j_200_200",
         "mat": "ROAD",
-        "len": 1.118033988749895,
-        "cost": 112
+        "len": 1.0307764064044151,
+        "cost": 103
       },
       {
         "id": "R:j_200_200-j_300_200",
-        "from": "j_200_300",
+        "from": "j_200_200",
         "to": "j_300_250",
         "mat": "ROAD",
         "len": 1.118033988749895,
@@ -56,10 +57,18 @@
       {
         "id": "W:a_0_3-j_100_200",
         "from": "a_0_3",
-        "to": "j_100_250",
+        "to": "j_100_225",
         "mat": "WOOD",
-        "len": 1.118033988749895,
-        "cost": 89
+        "len": 1.25,
+        "cost": 100
+      },
+      {
+        "id": "W:a_0_3-j_200_200",
+        "from": "a_0_3",
+        "to": "j_200_200",
+        "mat": "WOOD",
+        "len": 2.23606797749979,
+        "cost": 179
       },
       {
         "id": "W:a_4_3-j_300_200",
@@ -82,16 +91,17 @@
     "bestBeams": 10,
     "bestNonRoad": 5,
     "bestPeak": 0.7916888994038572,
+    "bestBroken": 0,
     "bestTime": 5.375,
-    "tried": 8377,
-    "legal": 8340,
-    "won": 1745,
-    "sims": 8160,
-    "distinctWins": 1369,
-    "distinctWinsWithin3Star": 251,
+    "tried": 8333,
+    "legal": 8300,
+    "won": 1718,
+    "sims": 8128,
+    "distinctWins": 1341,
+    "distinctWinsWithin3Star": 266,
     "winCostMin": 985,
     "winCostMedian": 1111,
-    "neighbourWinRate": 0.2782200449071239,
+    "neighbourWinRate": 0.27377284863421647,
     "design": [
       {
         "id": "R:a_0_3-j_100_280",
@@ -182,20 +192,21 @@
     "star2": 1170,
     "preset": 1108,
     "presetBeams": 9,
-    "best": 1044,
+    "best": 1034,
     "bestBeams": 14,
     "bestNonRoad": 9,
-    "bestPeak": 0.9750003729397446,
-    "bestTime": 4.25625,
-    "tried": 10854,
-    "legal": 10396,
-    "won": 2050,
-    "sims": 10333,
-    "distinctWins": 1822,
-    "distinctWinsWithin3Star": 489,
-    "winCostMin": 1044,
-    "winCostMedian": 1153,
-    "neighbourWinRate": 0.2834515756475829,
+    "bestPeak": 0.9848846789404148,
+    "bestBroken": 0,
+    "bestTime": 4.408333333333333,
+    "tried": 10715,
+    "legal": 10383,
+    "won": 2028,
+    "sims": 10329,
+    "distinctWins": 1775,
+    "distinctWinsWithin3Star": 553,
+    "winCostMin": 1034,
+    "winCostMedian": 1144,
+    "neighbourWinRate": 0.279324055666004,
     "design": [
       {
         "id": "R:a_0_2-j_100_200",
@@ -216,98 +227,98 @@
       {
         "id": "R:j_200_200-j_300_200",
         "from": "j_200_125",
-        "to": "j_300_125",
+        "to": "j_300_100",
         "mat": "ROAD",
-        "len": 1.0,
-        "cost": 100
+        "len": 1.0307764064044151,
+        "cost": 103
       },
       {
         "id": "R:j_300_200-j_400_200",
-        "from": "j_300_125",
-        "to": "j_400_175",
+        "from": "j_300_100",
+        "to": "j_400_150",
         "mat": "ROAD",
         "len": 1.118033988749895,
         "cost": 112
       },
       {
         "id": "R:j_400_200-a_5_2",
-        "from": "j_400_175",
+        "from": "j_400_150",
         "to": "a_5_2",
         "mat": "ROAD",
-        "len": 1.0307764064044151,
-        "cost": 103
+        "len": 1.118033988749895,
+        "cost": 112
       },
       {
-        "id": "m267",
+        "id": "m119",
         "from": "a_0_0",
-        "to": "j_25_44",
-        "mat": "CABLE",
-        "len": 0.5060632371551999,
-        "cost": 30
-      },
-      {
-        "id": "m268",
-        "from": "j_25_44",
-        "to": "j_50_88",
-        "mat": "CABLE",
-        "len": 0.5060632371551999,
-        "cost": 30
-      },
-      {
-        "id": "m201",
-        "from": "j_50_88",
-        "to": "j_100_150",
-        "mat": "CABLE",
-        "len": 0.7964923100695951,
-        "cost": 48
-      },
-      {
-        "id": "C:a_0_0-j_200_200",
-        "from": "a_0_0",
-        "to": "j_200_125",
-        "mat": "CABLE",
-        "len": 2.358495283014151,
-        "cost": 142
-      },
-      {
-        "id": "m8",
-        "from": "a_5_0",
-        "to": "j_475_50",
+        "to": "j_25_50",
         "mat": "CABLE",
         "len": 0.5590169943749475,
         "cost": 34
       },
       {
-        "id": "m9",
-        "from": "j_475_50",
-        "to": "j_400_175",
+        "id": "m773",
+        "from": "j_25_50",
+        "to": "j_63_100",
         "mat": "CABLE",
-        "len": 1.4577379737113252,
-        "cost": 87
+        "len": 0.6280127387243033,
+        "cost": 38
       },
       {
-        "id": "m890",
+        "id": "m774",
+        "from": "j_63_100",
+        "to": "j_100_150",
+        "mat": "CABLE",
+        "len": 0.6220128616033594,
+        "cost": 37
+      },
+      {
+        "id": "m970",
+        "from": "a_0_0",
+        "to": "j_100_63",
+        "mat": "CABLE",
+        "len": 1.181905241548577,
+        "cost": 71
+      },
+      {
+        "id": "m981",
+        "from": "j_100_63",
+        "to": "j_150_94",
+        "mat": "CABLE",
+        "len": 0.588302643203309,
+        "cost": 35
+      },
+      {
+        "id": "m982",
+        "from": "j_150_94",
+        "to": "j_200_125",
+        "mat": "CABLE",
+        "len": 0.5883026432033092,
+        "cost": 35
+      },
+      {
+        "id": "m7",
         "from": "a_5_0",
-        "to": "j_438_50",
+        "to": "j_450_75",
         "mat": "CABLE",
-        "len": 0.7964923100695951,
-        "cost": 48
+        "len": 0.9013878188659973,
+        "cost": 54
       },
       {
-        "id": "m891",
-        "from": "j_438_50",
-        "to": "j_375_100",
+        "id": "m8",
+        "from": "j_450_75",
+        "to": "j_400_150",
         "mat": "CABLE",
-        "len": 0.8043009387039156,
-        "cost": 48
+        "len": 0.9013878188659973,
+        "cost": 54
       },
       {
-        "id": "m733",
-        "from": "j_375_100",
-        "to": "j_300_125",
+        "id": "C:a_5_0-j_300_200",
+        "from": "a_5_0",
+        "to": "j_300_100",
         "mat": "CABLE",
-        "len": 0.7905694150420949,
-        "cost": 47
+        "len": 2.23606797749979,
+        "cost": 134
       }
     ]
   },
@@ -322,16 +333,17 @@
     "bestBeams": 10,
     "bestNonRoad": 4,
     "bestPeak": 0.992158692817734,
+    "bestBroken": 0,
     "bestTime": 3.627083333333333,
-    "tried": 9775,
-    "legal": 9578,
-    "won": 969,
-    "sims": 9239,
-    "distinctWins": 877,
+    "tried": 9705,
+    "legal": 9529,
+    "won": 930,
+    "sims": 9184,
+    "distinctWins": 838,
     "distinctWinsWithin3Star": 1,
     "winCostMin": 1250,
     "winCostMedian": 1469,
-    "neighbourWinRate": 0.1369812706573632,
+    "neighbourWinRate": 0.13142857142857142,
     "design": [
       {
         "id": "R:a_0_2-j_100_200",
@@ -426,16 +438,17 @@
     "bestBeams": 15,
     "bestNonRoad": 10,
     "bestPeak": 0.8715606666401812,
+    "bestBroken": 0,
     "bestTime": 5.095833333333333,
-    "tried": 11098,
-    "legal": 9410,
-    "won": 1869,
-    "sims": 9219,
-    "distinctWins": 1563,
-    "distinctWinsWithin3Star": 497,
+    "tried": 10979,
+    "legal": 9397,
+    "won": 1807,
+    "sims": 9153,
+    "distinctWins": 1476,
+    "distinctWinsWithin3Star": 452,
     "winCostMin": 1055,
-    "winCostMedian": 1136,
-    "neighbourWinRate": 0.2868259138617445,
+    "winCostMedian": 1140,
+    "neighbourWinRate": 0.27978801169590645,
     "design": [
       {
         "id": "R:a_0_3-j_100_300",
@@ -510,7 +523,7 @@
         "cost": 150
       },
       {
-        "id": "m183",
+        "id": "m184",
         "from": "a_5_1",
         "to": "j_475_144",
         "mat": "CABLE",
@@ -518,7 +531,7 @@
         "cost": 30
       },
       {
-        "id": "m184",
+        "id": "m185",
         "from": "j_475_144",
         "to": "j_450_188",
         "mat": "CABLE",
@@ -534,7 +547,7 @@
         "cost": 60
       },
       {
-        "id": "m174",
+        "id": "m175",
         "from": "a_5_1",
         "to": "j_425_150",
         "mat": "CABLE",
@@ -542,7 +555,7 @@
         "cost": 54
       },
       {
-        "id": "m201",
+        "id": "m202",
         "from": "j_425_150",
         "to": "j_350_213",
         "mat": "CABLE",
@@ -550,7 +563,7 @@
         "cost": 59
       },
       {
-        "id": "m202",
+        "id": "m203",
         "from": "j_350_213",
         "to": "j_300_250",
         "mat": "CABLE",
@@ -570,16 +583,17 @@
     "bestBeams": 12,
     "bestNonRoad": 8,
     "bestPeak": 0.8544162213434408,
+    "bestBroken": 0,
     "bestTime": 5.929166666666666,
-    "tried": 11740,
-    "legal": 11437,
-    "won": 2247,
-    "sims": 11117,
-    "distinctWins": 2011,
-    "distinctWinsWithin3Star": 1415,
+    "tried": 11586,
+    "legal": 11306,
+    "won": 2218,
+    "sims": 11002,
+    "distinctWins": 2001,
+    "distinctWinsWithin3Star": 1431,
     "winCostMin": 886,
-    "winCostMedian": 1091,
-    "neighbourWinRate": 0.28414948453608246,
+    "winCostMedian": 1088,
+    "neighbourWinRate": 0.2836405154134725,
     "design": [
       {
         "id": "R:a_0_3-j_100_300",
@@ -630,7 +644,7 @@
         "cost": 54
       },
       {
-        "id": "m227",
+        "id": "m223",
         "from": "j_50_200",
         "to": "j_125_250",
         "mat": "CABLE",
@@ -638,7 +652,7 @@
         "cost": 54
       },
       {
-        "id": "m228",
+        "id": "m224",
         "from": "j_125_250",
         "to": "j_200_300",
         "mat": "CABLE",
@@ -646,7 +660,7 @@
         "cost": 54
       },
       {
-        "id": "m290",
+        "id": "m286",
         "from": "a_0_1",
         "to": "j_25_150",
         "mat": "HYDRAULIC",
@@ -654,7 +668,7 @@
         "cost": 95
       },
       {
-        "id": "m291",
+        "id": "m287",
         "from": "j_25_150",
         "to": "j_50_200",
         "mat": "HYDRAULIC",
@@ -690,16 +704,17 @@
     "bestBeams": 10,
     "bestNonRoad": 6,
     "bestPeak": 0.8537580182016116,
+    "bestBroken": 0,
     "bestTime": 4.5125,
-    "tried": 9495,
-    "legal": 9017,
-    "won": 1929,
-    "sims": 8924,
-    "distinctWins": 1349,
-    "distinctWinsWithin3Star": 242,
+    "tried": 9405,
+    "legal": 9007,
+    "won": 1967,
+    "sims": 8907,
+    "distinctWins": 1357,
+    "distinctWinsWithin3Star": 235,
     "winCostMin": 1092,
     "winCostMedian": 1181,
-    "neighbourWinRate": 0.2982389698920659,
+    "neighbourWinRate": 0.30596026490066225,
     "design": [
       {
         "id": "R:a_0_2-j_100_200",
@@ -790,20 +805,21 @@
     "star2": 2090,
     "preset": 2056,
     "presetBeams": 17,
-    "best": 1869,
-    "bestBeams": 24,
-    "bestNonRoad": 14,
-    "bestPeak": 1.0080710086947295,
-    "bestTime": 6.183333333333334,
-    "tried": 10287,
-    "legal": 10207,
-    "won": 2263,
-    "sims": 10156,
-    "distinctWins": 2062,
-    "distinctWinsWithin3Star": 348,
-    "winCostMin": 1869,
-    "winCostMedian": 2040,
-    "neighbourWinRate": 0.3167296461697011,
+    "best": 1894,
+    "bestBeams": 28,
+    "bestNonRoad": 19,
+    "bestPeak": 0.9968158280504468,
+    "bestBroken": 0,
+    "bestTime": 6.929166666666666,
+    "tried": 10364,
+    "legal": 10283,
+    "won": 2033,
+    "sims": 10241,
+    "distinctWins": 1887,
+    "distinctWinsWithin3Star": 335,
+    "winCostMin": 1894,
+    "winCostMedian": 2036,
+    "neighbourWinRate": 0.2848329048843188,
     "design": [
       {
         "id": "R:a_0_2-j_100_200",
@@ -856,85 +872,93 @@
       {
         "id": "R:j_600_150-j_700_150",
         "from": "j_600_125",
-        "to": "j_700_125",
-        "mat": "ROAD",
-        "len": 1.0,
-        "cost": 100
-      },
-      {
-        "id": "R:j_700_150-j_800_200",
-        "from": "j_700_125",
-        "to": "j_800_150",
+        "to": "j_700_150",
         "mat": "ROAD",
         "len": 1.0307764064044151,
         "cost": 103
       },
       {
-        "id": "m321",
-        "from": "j_800_150",
-        "to": "j_850_200",
+        "id": "R:j_700_150-j_800_200",
+        "from": "j_700_150",
+        "to": "j_800_200",
         "mat": "ROAD",
-        "len": 0.7071067811865476,
-        "cost": 71
+        "len": 1.118033988749895,
+        "cost": 112
       },
       {
-        "id": "m322",
-        "from": "j_850_200",
+        "id": "R:j_800_200-a_9_2",
+        "from": "j_800_200",
         "to": "a_9_2",
         "mat": "ROAD",
-        "len": 0.5,
-        "cost": 50
+        "len": 1.0,
+        "cost": 100
       },
       {
-        "id": "m190",
+        "id": "m155",
         "from": "a_0_0",
-        "to": "j_38_63",
-        "mat": "CABLE",
-        "len": 0.7357309290766564,
-        "cost": 44
-      },
-      {
-        "id": "m191",
-        "from": "j_38_63",
-        "to": "j_75_125",
-        "mat": "CABLE",
-        "len": 0.7220110802473879,
-        "cost": 43
-      },
-      {
-        "id": "m163",
-        "from": "j_75_125",
-        "to": "j_100_175",
+        "to": "j_25_50",
         "mat": "CABLE",
         "len": 0.5590169943749475,
         "cost": 34
       },
       {
-        "id": "m1101",
-        "from": "a_0_0",
-        "to": "j_75_50",
+        "id": "m851",
+        "from": "j_25_50",
+        "to": "j_63_125",
         "mat": "CABLE",
-        "len": 0.9013878188659973,
-        "cost": 54
+        "len": 0.8407734534343957,
+        "cost": 50
       },
       {
-        "id": "m1102",
-        "from": "j_75_50",
+        "id": "m852",
+        "from": "j_63_125",
+        "to": "j_100_175",
+        "mat": "CABLE",
+        "len": 0.6220128616033594,
+        "cost": 37
+      },
+      {
+        "id": "m646",
+        "from": "a_0_0",
+        "to": "j_50_38",
+        "mat": "CABLE",
+        "len": 0.6280127387243033,
+        "cost": 38
+      },
+      {
+        "id": "m647",
+        "from": "j_50_38",
+        "to": "j_100_75",
+        "mat": "CABLE",
+        "len": 0.6220128616033594,
+        "cost": 37
+      },
+      {
+        "id": "m472",
+        "from": "j_100_75",
         "to": "j_200_150",
         "mat": "CABLE",
-        "len": 1.6007810593582121,
-        "cost": 96
+        "len": 1.25,
+        "cost": 75
       },
       {
-        "id": "C:tower_450_0-j_300_150",
+        "id": "m185",
         "from": "tower_450_0",
+        "to": "j_400_50",
+        "mat": "CABLE",
+        "len": 0.7071067811865476,
+        "cost": 42
+      },
+      {
+        "id": "m186",
+        "from": "j_400_50",
         "to": "j_300_125",
         "mat": "CABLE",
-        "len": 1.9525624189766635,
-        "cost": 117
+        "len": 1.25,
+        "cost": 75
       },
       {
-        "id": "m160",
+        "id": "m153",
         "from": "tower_450_0",
         "to": "j_425_75",
         "mat": "CABLE",
@@ -942,7 +966,7 @@
         "cost": 47
       },
       {
-        "id": "m161",
+        "id": "m154",
         "from": "j_425_75",
         "to": "j_400_150",
         "mat": "CABLE",
@@ -950,20 +974,20 @@
         "cost": 47
       },
       {
-        "id": "m351",
+        "id": "m409",
         "from": "tower_450_0",
-        "to": "j_475_75",
+        "to": "j_475_63",
         "mat": "CABLE",
-        "len": 0.7905694150420949,
-        "cost": 47
+        "len": 0.6777905281132217,
+        "cost": 41
       },
       {
-        "id": "m352",
-        "from": "j_475_75",
+        "id": "m410",
+        "from": "j_475_63",
         "to": "j_500_125",
         "mat": "CABLE",
-        "len": 0.5590169943749475,
-        "cost": 34
+        "len": 0.6685057965343307,
+        "cost": 40
       },
       {
         "id": "C:tower_450_0-j_600_150",
@@ -974,28 +998,52 @@
         "cost": 117
       },
       {
-        "id": "C:a_9_0-j_700_150",
+        "id": "m349",
         "from": "a_9_0",
-        "to": "j_700_125",
+        "to": "j_850_38",
         "mat": "CABLE",
-        "len": 2.358495283014151,
-        "cost": 142
+        "len": 0.6280127387243033,
+        "cost": 38
       },
       {
-        "id": "m1468",
-        "from": "a_9_0",
-        "to": "j_850_75",
+        "id": "m350",
+        "from": "j_850_38",
+        "to": "j_800_75",
         "mat": "CABLE",
-        "len": 0.9013878188659973,
-        "cost": 54
+        "len": 0.6220128616033594,
+        "cost": 37
       },
       {
-        "id": "m1469",
-        "from": "j_850_75",
-        "to": "j_800_150",
+        "id": "m553",
+        "from": "j_800_75",
+        "to": "j_750_113",
         "mat": "CABLE",
-        "len": 0.9013878188659973,
-        "cost": 54
+        "len": 0.6280127387243032,
+        "cost": 38
+      },
+      {
+        "id": "m554",
+        "from": "j_750_113",
+        "to": "j_700_150",
+        "mat": "CABLE",
+        "len": 0.6220128616033596,
+        "cost": 37
+      },
+      {
+        "id": "m339",
+        "from": "a_9_0",
+        "to": "j_875_75",
+        "mat": "CABLE",
+        "len": 0.7905694150420949,
+        "cost": 47
+      },
+      {
+        "id": "m340",
+        "from": "j_875_75",
+        "to": "j_800_200",
+        "mat": "CABLE",
+        "len": 1.4577379737113252,
+        "cost": 87
       }
     ]
   },
@@ -1006,76 +1054,77 @@
     "star2": 1110,
     "preset": 1056,
     "presetBeams": 9,
-    "best": 986,
+    "best": 1018,
     "bestBeams": 10,
     "bestNonRoad": 5,
-    "bestPeak": 0.883930369168519,
-    "bestTime": 4.99375,
-    "tried": 8241,
-    "legal": 7610,
-    "won": 1104,
-    "sims": 7526,
-    "distinctWins": 770,
-    "distinctWinsWithin3Star": 110,
-    "winCostMin": 986,
+    "bestPeak": 0.9816940170440229,
+    "bestBroken": 0,
+    "bestTime": 5.410416666666666,
+    "tried": 8165,
+    "legal": 7565,
+    "won": 1065,
+    "sims": 7479,
+    "distinctWins": 743,
+    "distinctWinsWithin3Star": 96,
+    "winCostMin": 1018,
     "winCostMedian": 1108,
-    "neighbourWinRate": 0.2039274924471299,
+    "neighbourWinRate": 0.19732585723528143,
     "design": [
       {
         "id": "R:a_0_2-j_100_220",
         "from": "a_0_2",
-        "to": "j_100_245",
+        "to": "j_100_220",
         "mat": "ROAD",
-        "len": 1.0965856099730655,
-        "cost": 110
+        "len": 1.019803902718557,
+        "cost": 102
       },
       {
         "id": "R:j_100_220-j_200_240",
-        "from": "j_100_245",
-        "to": "j_200_290",
+        "from": "j_100_220",
+        "to": "j_200_265",
         "mat": "ROAD",
         "len": 1.0965856099730653,
         "cost": 110
       },
       {
         "id": "R:j_200_240-j_300_260",
-        "from": "j_200_290",
+        "from": "j_200_265",
         "to": "j_300_310",
         "mat": "ROAD",
-        "len": 1.019803902718557,
-        "cost": 102
+        "len": 1.0965856099730655,
+        "cost": 110
       },
       {
         "id": "R:j_300_260-j_400_280",
         "from": "j_300_310",
-        "to": "j_400_280",
+        "to": "j_400_255",
         "mat": "ROAD",
-        "len": 1.044030650891055,
-        "cost": 104
+        "len": 1.141271221051333,
+        "cost": 114
       },
       {
         "id": "R:j_400_280-a_5_3",
-        "from": "j_400_280",
+        "from": "j_400_255",
         "to": "a_5_3",
         "mat": "ROAD",
-        "len": 1.019803902718557,
-        "cost": 102
+        "len": 1.0965856099730655,
+        "cost": 110
       },
       {
         "id": "W:g5-j_100_220",
         "from": "g5",
-        "to": "j_100_245",
+        "to": "j_100_220",
         "mat": "WOOD",
-        "len": 1.25,
-        "cost": 100
+        "len": 1.4142135623730951,
+        "cost": 113
       },
       {
         "id": "W:g2-j_200_240",
         "from": "g2",
-        "to": "j_200_290",
+        "to": "j_200_265",
         "mat": "WOOD",
-        "len": 1.2999999999999998,
-        "cost": 104
+        "len": 1.5337861650177964,
+        "cost": 123
       },
       {
         "id": "W:g2-j_300_260",
@@ -1086,19 +1135,19 @@
         "cost": 89
       },
       {
-        "id": "m110",
+        "id": "m108",
         "from": "a_5_1",
-        "to": "j_450_203",
+        "to": "j_450_178",
         "mat": "WOOD",
-        "len": 1.1449454135459907,
-        "cost": 92
+        "len": 0.9264987857520376,
+        "cost": 74
       },
       {
-        "id": "m111",
-        "from": "j_450_203",
-        "to": "j_400_280",
+        "id": "m109",
+        "from": "j_450_178",
+        "to": "j_400_255",
         "mat": "WOOD",
-        "len": 0.9180958555619342,
+        "len": 0.9180958555619341,
         "cost": 73
       }
     ]
@@ -1114,16 +1163,17 @@
     "bestBeams": 13,
     "bestNonRoad": 7,
     "bestPeak": 0.8592410594114663,
+    "bestBroken": 0,
     "bestTime": 6.26875,
-    "tried": 10625,
-    "legal": 8980,
-    "won": 992,
-    "sims": 8833,
-    "distinctWins": 858,
-    "distinctWinsWithin3Star": 214,
+    "tried": 10204,
+    "legal": 8812,
+    "won": 1207,
+    "sims": 8682,
+    "distinctWins": 1063,
+    "distinctWinsWithin3Star": 279,
     "winCostMin": 1548,
-    "winCostMedian": 1681,
-    "neighbourWinRate": 0.15993202416918428,
+    "winCostMedian": 1676,
+    "neighbourWinRate": 0.1979027645376549,
     "design": [
       {
         "id": "R:a_0_2-j_100_200",
@@ -1242,16 +1292,17 @@
     "bestBeams": 28,
     "bestNonRoad": 18,
     "bestPeak": 0.996900753030549,
+    "bestBroken": 0,
     "bestTime": 8.41875,
-    "tried": 11565,
-    "legal": 11321,
-    "won": 2236,
-    "sims": 11225,
-    "distinctWins": 2167,
-    "distinctWinsWithin3Star": 935,
+    "tried": 11532,
+    "legal": 11303,
+    "won": 2225,
+    "sims": 11206,
+    "distinctWins": 2157,
+    "distinctWinsWithin3Star": 938,
     "winCostMin": 2283,
-    "winCostMedian": 2470,
-    "neighbourWinRate": 0.2879861439143442,
+    "winCostMedian": 2469,
+    "neighbourWinRate": 0.28681682154670024,
     "design": [
       {
         "id": "R:a_0_2-j_100_200",
@@ -1342,7 +1393,7 @@
         "cost": 134
       },
       {
-        "id": "m259",
+        "id": "m258",
         "from": "tower_3",
         "to": "j_300_75",
         "mat": "CABLE",
@@ -1350,7 +1401,7 @@
         "cost": 45
       },
       {
-        "id": "m260",
+        "id": "m259",
         "from": "j_300_75",
         "to": "j_300_175",
         "mat": "CABLE",
@@ -1358,7 +1409,7 @@
         "cost": 60
       },
       {
-        "id": "m255",
+        "id": "m254",
         "from": "tower_3",
         "to": "j_350_88",
         "mat": "CABLE",
@@ -1366,7 +1417,7 @@
         "cost": 61
       },
       {
-        "id": "m256",
+        "id": "m255",
         "from": "j_350_88",
         "to": "j_400_150",
         "mat": "CABLE",
@@ -1374,7 +1425,7 @@
         "cost": 48
       },
       {
-        "id": "m350",
+        "id": "m348",
         "from": "tower_3",
         "to": "j_350_38",
         "mat": "CABLE",
@@ -1382,7 +1433,7 @@
         "cost": 38
       },
       {
-        "id": "m351",
+        "id": "m349",
         "from": "j_350_38",
         "to": "j_400_75",
         "mat": "CABLE",
@@ -1406,7 +1457,7 @@
         "cost": 37
       },
       {
-        "id": "m240",
+        "id": "m239",
         "from": "tower_7",
         "to": "j_575_100",
         "mat": "CABLE",
@@ -1414,7 +1465,7 @@
         "cost": 96
       },
       {
-        "id": "m241",
+        "id": "m240",
         "from": "j_575_100",
         "to": "j_500_150",
         "mat": "CABLE",
@@ -1422,7 +1473,7 @@
         "cost": 54
       },
       {
-        "id": "m318",
+        "id": "m317",
         "from": "tower_7",
         "to": "j_625_113",
         "mat": "CABLE",
@@ -1430,7 +1481,7 @@
         "cost": 81
       },
       {
-        "id": "m319",
+        "id": "m318",
         "from": "j_625_113",
         "to": "j_600_175",
         "mat": "CABLE",
@@ -1438,7 +1489,7 @@
         "cost": 40
       },
       {
-        "id": "m232",
+        "id": "m231",
         "from": "tower_7",
         "to": "j_700_75",
         "mat": "CABLE",
@@ -1446,7 +1497,7 @@
         "cost": 45
       },
       {
-        "id": "m233",
+        "id": "m232",
         "from": "j_700_75",
         "to": "j_700_200",
         "mat": "CABLE",
@@ -1490,16 +1541,17 @@
     "bestBeams": 18,
     "bestNonRoad": 12,
     "bestPeak": 1.0034211452621522,
+    "bestBroken": 2,
     "bestTime": 7.083333333333333,
-    "tried": 11412,
-    "legal": 11394,
-    "won": 2038,
-    "sims": 11194,
-    "distinctWins": 1874,
-    "distinctWinsWithin3Star": 1280,
+    "tried": 11328,
+    "legal": 11312,
+    "won": 2011,
+    "sims": 11112,
+    "distinctWins": 1847,
+    "distinctWinsWithin3Star": 1266,
     "winCostMin": 1314,
     "winCostMedian": 1723,
-    "neighbourWinRate": 0.2522834645669291,
+    "neighbourWinRate": 0.25063291139240507,
     "design": [
       {
         "id": "R:a_0_3-j_100_300",
@@ -1590,7 +1642,7 @@
         "cost": 47
       },
       {
-        "id": "m816",
+        "id": "m813",
         "from": "j_475_200",
         "to": "j_438_250",
         "mat": "CABLE",
@@ -1598,7 +1650,7 @@
         "cost": 37
       },
       {
-        "id": "m817",
+        "id": "m814",
         "from": "j_438_250",
         "to": "j_400_300",
         "mat": "CABLE",

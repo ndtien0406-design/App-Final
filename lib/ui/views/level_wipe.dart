@@ -4,7 +4,7 @@
 // Nhịp (thời lượng lấy từ [Motion], nhân hệ số [Motion.slowdown]):
 //   1. Hai cánh cửa đẩy vào, khép lại có quán tính và nảy nhẹ  (doorsClose)
 //   2. Tải màn ngay sau khung hình đã vẽ cửa đóng (không làm giật cửa)
-//   3. Tấm truy nã hiện rõ (~350 ms) rồi giữ (posterHold; màn đã chơi giữ ngắn)
+//   3. Tấm truy nã hiện rõ (~350 ms) rồi giữ (chỉ khi vào màn lần đầu)
 //   4. Cửa mở ra lộ màn chơi                                   (doorsOpen)
 // Chạm bất kỳ sau [kPosterMinRead] kể từ lúc tấm truy nã hiện thì mở cửa ngay.
 import 'dart:async';
@@ -23,9 +23,6 @@ const Duration kPosterMinRead = Duration(milliseconds: 600);
 /// Thời gian tấm truy nã mờ hiện / phóng nhẹ khi cửa đã khép.
 const Duration kPosterFadeIn = Duration(milliseconds: 350);
 
-/// Thời gian giữ cửa đóng với màn đã chơi rồi (ngắn hơn [Motion.posterHold]).
-const Duration kPosterHoldReplay = Duration(milliseconds: 900);
-
 class LevelWipe extends StatefulWidget {
   const LevelWipe({super.key, required this.game, required this.entry});
   final GameViewModel game;
@@ -34,13 +31,6 @@ class LevelWipe extends StatefulWidget {
   /// Cho các lớp bên dưới (thẻ giới thiệu màn) biết lúc nào cửa đã hé mở đủ
   /// để bắt đầu hoạt cảnh vào. `true` khi không có cửa nào đang chạy.
   static final ValueNotifier<bool> revealed = ValueNotifier<bool>(true);
-
-  /// Thời gian giữ tấm truy nã (sau khi đã hiện) của màn này.
-  static Duration holdFor(GameViewModel game, Level level) {
-    final firstVisit =
-        !level.isCustom && !game.store.progress(level.id).isCompleted;
-    return firstVisit ? Motion.posterHold : kPosterHoldReplay;
-  }
 
   @override
   State<LevelWipe> createState() => LevelWipeState();
@@ -66,7 +56,6 @@ class LevelWipeState extends State<LevelWipe> with TickerProviderStateMixin {
   bool _holding = false;
   bool _opening = false;
   bool _impactDone = false;
-  late final Duration _holdDuration;
   late final bool _firstVisit;
   late final int _stars;
 
@@ -79,9 +68,8 @@ class LevelWipeState extends State<LevelWipe> with TickerProviderStateMixin {
     final game = widget.game;
     final level = widget.entry.level;
     final record = game.store.progress(level.id);
-    _firstVisit = !level.isCustom && !record.isCompleted;
+    _firstVisit = widget.entry.firstVisit;
     _stars = record.starsEarned;
-    _holdDuration = LevelWipe.holdFor(game, level);
     _door.addListener(_onDoor);
     _run();
   }
@@ -104,7 +92,7 @@ class LevelWipeState extends State<LevelWipe> with TickerProviderStateMixin {
     // 1. Đóng cửa.
     await _door.animateTo(
       1.0,
-      duration: Motion.scaled(Motion.doorsClose),
+      duration: Motion.scaled(_firstVisit ? Motion.doorsClose : Motion.doorsRevisit),
       curve: Curves.linear,
     );
     if (!mounted) return;
@@ -119,24 +107,26 @@ class LevelWipeState extends State<LevelWipe> with TickerProviderStateMixin {
     if (!mounted) return;
 
     // 3. Tấm truy nã hiện rồi giữ.
-    _holding = true;
-    unawaited(
-      _poster.animateTo(
-        1.0,
-        duration: Motion.scaled(const Duration(milliseconds: 1000)),
-        curve: Curves.linear,
-      ),
-    );
-    _hold.duration = Motion.scaled(kPosterFadeIn + _holdDuration);
-    await _hold.forward(from: 0);
-    if (!mounted) return;
-    _holding = false;
+    if (_firstVisit) {
+      _holding = true;
+      unawaited(
+        _poster.animateTo(
+          1.0,
+          duration: Motion.scaled(const Duration(milliseconds: 1000)),
+          curve: Curves.linear,
+        ),
+      );
+      _hold.duration = Motion.scaled(kPosterFadeIn + Motion.posterHold);
+      await _hold.forward(from: 0);
+      if (!mounted) return;
+      _holding = false;
+    }
 
     // 4. Mở cửa.
     setState(() => _opening = true);
     await _door.animateBack(
       0.0,
-      duration: Motion.scaled(Motion.doorsOpen),
+      duration: Motion.scaled(_firstVisit ? Motion.doorsOpen : Motion.doorsRevisit),
       curve: Curves.linear,
     );
     if (!mounted) return;
@@ -334,7 +324,7 @@ class _PosterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final world = worldOf(level)?.name;
     final tag = [levelTag(level), if (world != null) world].join(' · ');
-    final brief = level.isCustom ? 'Đưa xe sang bờ kia.' : level.subtitle;
+    final brief = level.subtitle;
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 320, maxWidth: 440),
       child: Stack(

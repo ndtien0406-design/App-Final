@@ -273,7 +273,7 @@ void main() {
     expect(find.text('Cài đặt'), findsOneWidget);
     expect(find.text('Nhạc nền'), findsOneWidget);
     // Mọi vùng chạm chính cao ≥ 48dp.
-    for (final label in ['Thấp', 'Vừa', 'Cao', 'Tự động', 'Đêm']) {
+    for (final label in ['Thấp', 'Vừa', 'Cao', 'Nhanh']) {
       expect(tester.getSize(find.text(label).first).height, greaterThan(0));
     }
     for (final f in [find.byType(RulerSlider), find.byType(LeverToggle)]) {
@@ -285,9 +285,8 @@ void main() {
       }
     }
     await _snap(tester, key, 'settings_western', pixelRatio: 3.0);
-    await tester.tap(find.text('Chiều'));
-    await tester.pump(const Duration(milliseconds: 300));
-    while (tester.takeException() != null) {}
+    expect(find.text('GIỜ TRONG NGÀY'), findsNothing);
+    expect(find.text('Đêm'), findsNothing);
   });
 
   testWidgets('cột điện khối trên sa mạc hoàng hôn xuất ảnh', (tester) async {
