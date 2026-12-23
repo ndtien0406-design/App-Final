@@ -1,0 +1,37 @@
+# Build .ipa CHƯA KÝ để cài thử lên iPhone bằng Sideloadly. Chạy tay: tab Actions > iOS IPA > Run workflow.
+name: iOS IPA
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Build app
+        run: |
+          flutter --version
+          flutter pub get --enforce-lockfile
+          flutter build ios --release --no-codesign
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry XuongCau.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XuongCau-ipa
+          path: XuongCau.ipa
+          if-no-files-found: error
