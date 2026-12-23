@@ -54,6 +54,32 @@ void main() {
     _mockAudioChannels();
   });
 
+  testWidgets('Chơi tiếp mở bản nháp ngay từ menu chính', (tester) async {
+    tester.view.physicalSize = const Size(2712, 1220);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final store = await Store.open();
+    final level = Levels.all.first;
+    final draft = level.presetEvidence!.successful;
+    store.saveDesign(level.id, LevelProgress(savedBeams: draft), {});
+    final sfx = SfxService();
+    final game = GameViewModel(store: store, sfx: sfx, music: MusicService(sfx));
+    addTearDown(game.dispose);
+
+    await tester.pumpWidget(XuongCauApp(game: game));
+    await _pumpFor(tester, 700);
+    expect(_squareBtn('Tiếp tục bản nháp'), findsNothing);
+    expect(_squareBtn('Hồ sơ').hitTestable(), findsOneWidget);
+    expect(_squareBtn('Cài đặt').hitTestable(), findsOneWidget);
+
+    await tester.tap(find.text('Chơi tiếp'));
+    await _pumpFor(tester, 3500);
+    expect(game.screen, AppScreen.play);
+    expect(game.beams.map((beam) => beam.id), draft.map((beam) => beam.id));
+  });
+
   test('all button skins shade continuously through the center', () async {
     const width = 120;
     const height = 48;

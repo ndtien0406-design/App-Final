@@ -73,8 +73,8 @@ Widget _enterTransition({
   );
 }
 
-/// Số thành phần hiện lần lượt ở menu chính (biển, Chơi tiếp, 4 nút hàng dưới).
-const int _kMenuItems = 6;
+/// Số thành phần hiện lần lượt ở menu chính (biển, Chơi tiếp, 3 nút hàng dưới).
+const int _kMenuItems = 5;
 
 /// Bản đồ: thanh trên cùng rồi tới tấm bản đồ kho báu.
 const int _kMapItems = 3;
@@ -276,7 +276,11 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                               index: 1,
                               child: PrimaryButton(
                                 text: 'Chơi tiếp',
-                                onClick: () => game.play(game.level),
+                                onClick: () => game.play(
+                                  game.level,
+                                  showIntro: !hasDraft,
+                                  resumeDraft: hasDraft,
+                                ),
                                 icon: WesternIconId.playArrow,
                                 height: 60,
                                 detail:
@@ -298,27 +302,10 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                                       ),
                                     ),
                                   ),
-                                  if (hasDraft) ...[
-                                    const SizedBox(width: Space.s),
-                                    _enterTransition(
-                                      progress: p,
-                                      index: 3,
-                                      child: SquareButton(
-                                        icon: WesternIconId.edit,
-                                        label: 'Tiếp tục bản nháp',
-                                        onClick: () => game.play(
-                                          game.level,
-                                          showIntro: false,
-                                          resumeDraft: true,
-                                        ),
-                                        skin: SkinKind.leather,
-                                      ),
-                                    ),
-                                  ],
                                   const SizedBox(width: Space.s),
                                   _enterTransition(
                                     progress: p,
-                                    index: 4,
+                                    index: 3,
                                     child: ListenableBuilder(
                                       listenable: achievements,
                                       builder: (context, _) => Stack(
@@ -348,7 +335,7 @@ class _MainMenuScreenState extends State<MainMenuScreen>
                                   const SizedBox(width: Space.s),
                                   _enterTransition(
                                     progress: p,
-                                    index: 5,
+                                    index: 4,
                                     child: SquareButton(
                                       icon: WesternIconId.settings,
                                       label: 'Cài đặt',
